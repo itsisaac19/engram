@@ -9,7 +9,7 @@ engram/
 ├── transcriber/              # live lecture transcription (Apple Silicon Mac only)
 └── 2026-fall/
     └── <COURSE>/
-        ├── notes/            # lecture notes (Markdown / LaTeX / HTML)
+        ├── notes/            # lecture notes (Markdown / LaTeX)
         └── notes_writer.py   # optional: turns a transcript into notes
 ```
 
