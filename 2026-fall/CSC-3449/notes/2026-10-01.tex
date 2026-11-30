@@ -1,0 +1,262 @@
+% This is the LaTeX template file for homework for CSC549, Advanced Algorithm Design and Analysis.  When preparing homework solutions for this class, please use this template.
+%
+% This LaTeX template was created by the UC Berkeley EECS dept.
+%
+%
+
+\documentclass[twoside]{article}
+\setlength{\oddsidemargin}{0.25 in}
+\setlength{\evensidemargin}{-0.25 in}
+\setlength{\topmargin}{-0.6 in}
+\setlength{\textwidth}{6.5 in}
+\setlength{\textheight}{8.5 in}
+\setlength{\headsep}{0.75 in}
+\setlength{\parindent}{0 in}
+\setlength{\parskip}{0.1 in}
+
+%
+% add packages if you need them here:
+%
+
+\usepackage{amsmath,amsfonts,graphicx}
+\usepackage{algorithm,caption}
+\usepackage[noend]{algpseudocode}
+%
+% the following macro is used to generate the header.
+%
+\newcommand{\homework}{
+   \pagestyle{myheadings}
+   \thispagestyle{plain}
+   \newpage
+   \setcounter{page}{1}
+   \noindent
+   \begin{center}
+   \framebox{
+      \vbox{\vspace{2mm}
+    \hbox to 6.28in { {\bf CSC 349-01: Design and Analysis of Algorithms
+        \hfill Fall 2026} }
+       \vspace{4mm}
+       \hbox to 6.28in { {\Large \hfill Trees and Directed Graphs:  October 1st, 2026\hfill} }
+       \vspace{2mm}
+       \hbox to 6.28in { {\it Instructor: Rodrigo Canaan \hfill Scribe: Isaac Tsai} }
+      \vspace{2mm}}
+   }
+   \end{center}
+}
+
+
+% use these for theorems, lemmas, proofs, etc.
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newenvironment{proof}{{\bf Proof:}}{\hfill\rule{2mm}{2mm}}
+
+% **** you may define additional macros here:
+\algnewcommand\algorithmicinput{\textbf{Input:}}
+\algnewcommand\INPUT{\item[\algorithmicinput]}
+
+\algnewcommand\algorithmicoutput{\textbf{Output:}}
+\algnewcommand\OUTPUT{\item[\algorithmicoutput]}
+
+\begin{document}
+\homework
+
+\section{Announcements}
+
+\begin{itemize}
+\item {\bf Homework 2} is not set up on Canvas yet; the instructor will update the links and fix the question numbering. Questions 1--3 are the basics: graph representations and ``bells and whistles'' on DFS (modify the slide code to explicitly track pre/post numbers, parents, etc.).
+\item {\bf Due Tuesday (October 6th class):} on paper, solve the exercise ``reconstruct the DFS tree from pre and post order'' from the homework sheet.
+\item Typo on the slides: a tree on $n$ vertices has $n-1$ edges (not $n$). It will be fixed.
+\item The slide-deck cheat sheet of definitions (Section~\ref{sec:cheat}) can be assumed without proof on quizzes and homework unless a question asks for the proof.
+\item The instructor will add the name of the one-pass strong-components algorithm to the slides, and may swap the order of the DAG slides.
+\end{itemize}
+
+\section{Cycles and Trees (Undirected Graphs)}
+
+\subsection{Cycles}
+\begin{definition}
+A {\bf cycle} in an undirected graph is a walk with at least three edges that starts and ends at the same vertex, where all other vertices are distinct.
+\end{definition}
+Conventions differ between textbooks; this is the most common one. A cycle is symmetric: $ABCA$ and $BCAB$ are the same cycle, since any vertex may be the start point.
+
+\subsection{Trees and Forests}
+\begin{definition}
+A {\bf tree} is a connected graph with no cycles. A {\bf forest} is an acyclic graph with (possibly) multiple components, i.e.\ a collection of trees. A graph with a component containing a cycle is not a forest.
+\end{definition}
+A tree need not look like a search tree. A graph with two tree components is a forest with two trees.
+
+The following properties are equivalent characterizations of a tree on $n$ vertices; they may be used without proof.
+\begin{enumerate}
+\item $G$ is connected and has no cycles.
+\item $G$ is connected and has exactly $n-1$ edges (e.g.\ $n=6$ vertices, 5 edges).
+\item $G$ is connected and adding any edge creates a cycle.
+\item $G$ is connected and removing any edge disconnects it.
+\item There is a unique path between any two vertices.
+\end{enumerate}
+Each property also works in reverse: a connected graph with $n-1$ edges is a tree, and a connected graph where any added edge creates a cycle is a tree. The unique-path property will be used often, including in several homework exercises.
+
+{\bf Application.} One exercise asks: is it true that in any connected graph there is a vertex whose removal keeps the graph connected? Yes. A tree always has a {\bf leaf} (a vertex of degree one), and removing a leaf with its edge keeps the tree connected. The trick is getting from a general graph to a tree, which is what spanning trees do.
+
+\subsection{Spanning Trees}
+\begin{definition}
+A {\bf spanning tree} of a connected graph $G$ is a subgraph that is a tree and contains all vertices of $G$.
+\end{definition}
+Starting from a graph (e.g.\ blue tree edges plus red extra edges), removing the extra edges leaves a tree. Spanning trees are not unique: a graph with cycles has several, depending on which cycle edges are removed. A spanning tree is a minimal connected spanning subgraph; adding anything back creates a cycle.
+
+{\bf Connection to DFS.} The DFS search tree (ignoring the dotted non-tree edges) is a spanning tree of the graph. Different starting vertices and neighbor orderings give different spanning trees, so ``tree edge'' and ``back edge'' are not properties of the graph; they are relative to a chosen spanning tree.
+
+\subsection{Exercise: Removable Edges}
+{\em Let $G$ be connected with 15 vertices and 20 edges. What is the maximum number of edges that can be removed while keeping $G$ connected?}
+
+Note that this means the largest set of edges whose removal keeps $G$ connected, not that any such set works. An edge whose removal disconnects the graph is called a {\bf bridge}; bridges can never be removed.
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Answer:} 6. Any spanning tree of $G$ has $15-1=14$ edges and is a minimal connected subset containing all vertices, so we can remove $20-14=6$ edges.
+}}
+
+{\em How do we find such a set of six edges?} Run DFS and remove all back edges. The result is a spanning tree, so the six back edges are removable (the set is not unique).
+
+\subsection{Rooted Trees}
+A {\bf rooted tree} is a tree with a special vertex, the {\bf root}. Everything is addressed relative to the root: from any vertex, there are edges leading away from the root (to children) and exactly one leading toward it (to the parent). This gives the notions of parent, child, sibling, ancestor and descendant. The spanning tree found by DFS is a rooted tree.
+
+A plain tree has no root, but one can be chosen (any vertex, or a degree-one vertex). Any vertex of degree one is a {\bf leaf}; being a leaf is a property of the tree, not of the choice of root, so a degree-one root is still a leaf in the graph sense (though calling it one is atypical).
+
+\subsection{Fundamental Cycles}
+Each back edge corresponds to a cycle: follow the tree path between its endpoints (via parent pointers up to the common ancestor) and close it with the back edge. E.g.\ the back edge $IH$ corresponds to the cycle $I\,A\,C\,H\,I$, and the back edge $GH$ to the cycle $H\,C\,G\,H$. These are the {\bf fundamental cycles} of the spanning tree. Other cycles are combinations of fundamental ones: e.g.\ in a square with one diagonal, the two triangles are fundamental and the outer 4-cycle combines them. Different starting vertices give different spanning trees, but the number of back edges is always the same.
+
+\begin{claim}
+The number of fundamental cycles of a connected graph is $m-(n-1)$, the number of edges in excess of a spanning tree.
+\end{claim}
+Example: with 9 vertices and 15 edges, a spanning tree has 8 edges, so 7 edges are back edges and there are 7 fundamental cycles.
+
+\section{Cheat Sheet of Definitions}\label{sec:cheat}
+
+\begin{center}
+\begin{tabular}{|p{1.5in}|p{4.6in}|}
+\hline
+{\bf Neighbors} & Vertices sharing an edge; the fundamental relationship a graph represents.\\ \hline
+{\bf Path} & Sequence of distinct vertices where every consecutive pair are neighbors.\\ \hline
+{\bf Reachable} & $A$ is reachable from $B$ iff there is a path from $B$ to $A$.\\ \hline
+{\bf Connected} & Every pair of vertices is mutually reachable.\\ \hline
+{\bf Connected component} & A maximal subset of mutually reachable vertices (the ``islands'' of connectivity).\\ \hline
+{\bf Cycle, tree, spanning tree, rooted tree} & As defined above.\\ \hline
+\end{tabular}
+\end{center}
+
+{\bf Abstraction trick.} When proving something about reachability, instantiate the definition generally: a path from $A$ to $B$ is $A, v_1, v_2, \dots, v_k, B$ with each consecutive pair neighbors. Numbering the inner vertices enables induction and invariants (used in the DFS correctness proofs).
+
+{\bf DFS can be used, without proof, to:} determine reachability, identify connected components, construct a spanning tree, and identify cycles. Unless stated otherwise, DFS may be called as a black-box function, e.g.\ ``run DFS from $X$, remove all back edges; what remains is the answer'' is a complete answer. No code for finding back edges is needed unless the question asks for exactly that (e.g.\ ``modify the DFS code to track X'').
+
+\section{Directed Graphs}
+
+\subsection{Definitions and Representation}
+In a directed graph the edge set $E$ consists of {\em ordered} pairs. In the running example, $(C,D)\in E$ but $(D,C)\notin E$.
+\begin{itemize}
+\item Adjacency list: $v$ may appear in $u$'s list without $u$ appearing in $v$'s.
+\item Adjacency matrix: no longer necessarily symmetric about the diagonal.
+\item Edges in both directions between a pair of vertices are allowed (and count as a cycle), but not expected.
+\item A {\bf path} is defined as before, except all edges must point in the same direction. DFS still determines reachability, now iterating only over {\em outgoing} neighbors.
+\end{itemize}
+
+{\bf Node/Edge classes.} A convenient abstraction beyond lists and matrices is a \texttt{Node} class with a name and lists \texttt{out} and \texttt{in} of neighbors; an \texttt{Edge} class can record an edge type. Then ``for all outgoing neighbors $u$ of $v$'' is \texttt{for u in v.out}. The underlying representation (e.g.\ a single adjacency list) does not matter for this class. Paths follow edge direction, but an algorithm may use \texttt{in} to traverse edges backwards (e.g.\ to find the root of a tree).
+
+\subsection{DFS Edge Classification}
+Example: DFS from $A$, breaking ties alphabetically. Edges: $A\to B, C$; $B\to C$; $C\to D, H$; $D\to F, I$; $F\to C, E$; $E\to D$; $I\to A, C, F, H$; $G\to C, H$.
+
+\begin{center}
+\begin{tabular}{|c|c|c|}
+\hline
+Vertex & pre & post\\ \hline
+$A$ & 1 & 16\\ $B$ & 2 & 15\\ $C$ & 3 & 14\\ $D$ & 4 & 13\\ $F$ & 5 & 8\\ $E$ & 6 & 7\\ $I$ & 9 & 12\\ $H$ & 10 & 11\\ $G$ & 17 & 18\\ \hline
+\end{tabular}
+\end{center}
+The tree is $A\to B\to C\to D$ with $D$'s children $F$ (whose child is $E$), $I$, and $H$ discovered via $I$. After the call from $A$ finishes, DFS restarts at the unvisited $G$ (full DFS). Pre/post numbers matter more here than in undirected graphs.
+
+\begin{definition}
+Relative to the DFS tree, a non-tree edge $(u,v)$ is:
+\begin{itemize}
+\item a {\bf tree edge} if it is the edge from which a DFS call to an unvisited neighbor happened;
+\item a {\bf back edge} if $v$ is an ancestor of $u$;
+\item a {\bf forward edge} if $v$ is a non-child descendant of $u$ (non-child, otherwise every tree edge would qualify);
+\item a {\bf cross edge} if $v$ is neither an ancestor nor a descendant of $u$ (siblings, cousins, uncle/nephew, or unrelated vertices in another DFS tree).
+\end{itemize}
+\end{definition}
+An ancestor is reached by following parent pointers; a descendant by following tree edges downward. Classification of the example:
+\begin{center}
+\begin{tabular}{|l|l|}
+\hline
+Back edges & $FC$, $ED$, $IA$, $IC$\\ \hline
+Forward edges & $AC$, $CH$\\ \hline
+Cross edges & $IF$ ($F$, $I$ are siblings), $GC$, $GH$\\ \hline
+\end{tabular}
+\end{center}
+Listing non-tree edges in a table like this is as good as drawing them. $G$ is unrelated in the tree; one can imagine a super-parent of all DFS roots, so $GC$ is a cross edge in the same sense: go up to a common ancestor, then down a different branch. If there were an edge $HF$, it would also be a cross edge (it could not have been found from $F$ first), and levels do not matter, only ancestry.
+
+\subsection{Classifying Edges with Pre/Post Intervals}
+Checking ancestry by walking up the tree could cost an extra $O(n)$ per edge. Instead, compare the intervals $[\text{pre},\text{post}]$ of the endpoints $u\to v$:
+\begin{center}
+\begin{tabular}{|l|l|}
+\hline
+Interval relation & Edge type\\ \hline
+$v$'s interval strictly inside $u$'s & forward (or tree)\\ \hline
+$u$'s interval inside $v$'s & back\\ \hline
+Disjoint & cross\\ \hline
+\end{tabular}
+\end{center}
+Every descendant's interval is contained in its ancestor's (e.g.\ $C=[3,14]$ inside $A=[1,16]$). Back edge example: $E=[6,7]$ inside $D=[4,13]$, so $ED$ is a back edge. Cross edge example: $I=[9,12]$ and $F=[5,8]$ are disjoint, so $IF$ is a cross edge.
+
+{\em Why does a cross edge always go from a later interval to an earlier one (right to left)?} If $u\to v$ were a cross edge with $v$ discovered later, then $u$ would have discovered $v$ as its descendant (making it a tree or forward edge). So $v$ must have finished (received its post number) before $u$ is discovered; the edge points to an earlier pre/post pair.
+
+{\bf Limitation.} Intervals cannot distinguish a tree edge from a forward edge. Take edges $A\to B\to C$ plus an optional $A\to C$. With it, DFS goes $A,B,C$ and $A\to C$ is a forward edge. Without it, $A\to B$ and $B\to C$ are tree edges. The interval containment of $A$ over $C$ looks the same either way, so use intervals first, and when the interval could be tree or forward, check the parent pointer. A forward edge has the containment relation but is not between a parent and child. Conversely, the DFS tree itself can be reconstructed from pre/post numbers alone (but not the non-tree edges); this is the homework exercise.
+
+\section{Components in Directed Graphs}
+
+In undirected graphs, ``a set of mutually reachable vertices'' and ``maximal glued-together islands'' coincide. In directed graphs they are different notions.
+\begin{itemize}
+\item A {\bf weak component} is a component of the graph when arrows are ignored (the ``glued'' blocks of vertices and edges). It does not preserve mutual reachability: a graph that looks like one solid object may have no vertex pair reachable in both directions.
+\item A {\bf strong component} is a maximal set of mutually reachable vertices. It must involve a cycle (unless it is a single vertex, which is mutually reachable with itself); generally it looks like one big cycle with possible shortcuts in both directions.
+\end{itemize}
+Every strong component is inside a weak component, but not conversely. One weak component can contain several strong components. Reachability is no longer symmetric, and strong components do not partition the graph into unglued islands.
+
+{\bf Computing them.}
+\begin{itemize}
+\item Weak components are easy: treat the graph as undirected (add edges both ways) and run DFS.
+\item Strong components are harder, since one DFS only guarantees reachability one way. Brute force (checking every pair with a search) is too slow. A smarter approach: pick a vertex and collect everything mutually reachable with it; if $B$ and $C$ are each mutually reachable with $A$, then they are mutually reachable with each other (go via $A$). This is roughly $O(n(n+m))$.
+\item There is a linear-time $O(n+m)$ algorithm; we will build it with two DFS passes, tracking extra information, in upcoming lectures. (A one-pass version also exists.)
+\end{itemize}
+
+\section{Directed Acyclic Graphs and Topological Sort}
+
+\subsection{Cycles and DAGs}
+A directed {\bf cycle} is as before except it needs only two or more edges, because $u\to v\to u$ is no longer trivial. (In an undirected graph, the back-and-forth over a single edge is trivial, so three edges are required.)
+
+\begin{definition}
+A {\bf DAG} (directed acyclic graph) is a directed graph with no cycles. If you leave a vertex you can never return to it.
+\end{definition}
+The DAG is the analog of the tree, but we lose several tree properties:
+\begin{itemize}
+\item Connectivity is no longer required (at least not in both directions).
+\item Paths need not be unique: there can be two paths from $X$ to $Y$.
+\item There is no $n-1$ edge bound: a DAG can have $\Theta(n^2)$ edges (every vertex has an edge to every vertex further down the order).
+\item Vertices in a DAG are never mutually reachable, and some pairs are not reachable in either direction.
+\end{itemize}
+Example: edges $X\to A$, $X\to B$, $A\to C$, $B\to D$, $C\to Y$, $D\to Y$. It is a DAG and a single weak component, yet $A$ and $B$ cannot reach each other in either direction.
+
+\subsection{Topological Sort}
+DAGs model dependencies: tasks with prerequisites (an edge means ``required before''), course prerequisites (with strict requirements only, not ``A or B''), crafting chains, and skill trees in games. A cycle would be an unsatisfiable set of prerequisites ($A$ needs $B$, $B$ needs $C$, $C$ needs $A$). The instructor modeled a task-scheduling problem this way as a software engineer.
+
+\begin{definition}
+A {\bf topological sort} of a directed graph is a listing of all its vertices such that every edge points in the same direction (from earlier to later in the list).
+\end{definition}
+A DAG has a consistent notion of ``upstream'' and ``downstream'', so it can always be topologically sorted. The order is not unique; for the example above, both
+\[
+X, A, C, B, D, Y \qquad\text{and}\qquad X, A, B, C, D, Y
+\]
+are valid, since $X\to A$, $X\to B$, $A\to C$, $B\to D$, $C\to Y$, $D\to Y$ all point forward.
+
+A topological sort is a legal sequence of tasks with no parallelism: you must take $X$ first, then $A$ or $B$, etc. Parallelism can be introduced by noting which branches are independent, e.g.\ by using BFS instead of DFS (to be covered later; most things we do with DFS can also be done with BFS). Different search strategies give different valid orders.
+
+\end{document}

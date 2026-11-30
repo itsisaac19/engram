@@ -1,0 +1,200 @@
+% This is the LaTeX template file for homework for CSC549, Advanced Algorithm Design and Analysis.  When preparing homework solutions for this class, please use this template.
+%
+% This LaTeX template was created by the UC Berkeley EECS dept.
+%
+%
+
+\documentclass[twoside]{article}
+\setlength{\oddsidemargin}{0.25 in}
+\setlength{\evensidemargin}{-0.25 in}
+\setlength{\topmargin}{-0.6 in}
+\setlength{\textwidth}{6.5 in}
+\setlength{\textheight}{8.5 in}
+\setlength{\headsep}{0.75 in}
+\setlength{\parindent}{0 in}
+\setlength{\parskip}{0.1 in}
+
+%
+% add packages if you need them here:
+%
+
+\usepackage{amsmath,amsfonts,graphicx}
+\usepackage{algorithm,caption}
+\usepackage[noend]{algpseudocode}
+%
+% the following macro is used to generate the header.
+%
+\newcommand{\homework}{
+   \pagestyle{myheadings}
+   \thispagestyle{plain}
+   \newpage
+   \setcounter{page}{1}
+   \noindent
+   \begin{center}
+   \framebox{
+      \vbox{\vspace{2mm}
+    \hbox to 6.28in { {\bf CSC 349-01: Design and Analysis of Algorithms
+        \hfill Fall 2026} }
+       \vspace{4mm}
+       \hbox to 6.28in { {\Large \hfill Dynamic Programming: November 12th, 2026 \hfill} }
+       \vspace{2mm}
+       \hbox to 6.28in { {\it Instructor: Rodrigo Canaan \hfill Scribe: Isaac Tsai} }
+      \vspace{2mm}}
+   }
+   \end{center}
+}
+
+
+% use these for theorems, lemmas, proofs, etc.
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newenvironment{proof}{{\bf Proof:}}{\hfill\rule{2mm}{2mm}}
+
+% **** you may define additional macros here:
+\algnewcommand\algorithmicinput{\textbf{Input:}}
+\algnewcommand\INPUT{\item[\algorithmicinput]}
+
+\algnewcommand\algorithmicoutput{\textbf{Output:}}
+\algnewcommand\OUTPUT{\item[\algorithmicoutput]}
+
+\begin{document}
+\homework
+
+\section{Announcements}
+\begin{itemize}
+  \item By {\bf Tuesday}, try to write at least the {\em definition} of the DP table for worksheet problems 1--5 (problem 3 was started in class). A reminder will be posted on Canvas.
+  \item Anyone who missed the worksheet when it was handed out should ask for a copy.
+  \item {\bf Quiz format:} you will not have to write pseudocode. You must give the four elements listed in Section~\ref{sec:recipe}, including the English definition of the table.
+\end{itemize}
+
+\section{Recap: The Dynamic Programming Recipe}\label{sec:recipe}
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Coin Row}
+
+{\bf Input:} Positive values $v_1,\dots,v_n$ of coins placed in a row.
+
+{\bf Goal:} Choose a subset of maximum total value such that no two chosen coins are consecutive.
+}}
+
+Formulation (prefix version): $DP[i]$ is the value of the best non-conflicting subset of the first $i$ coins.
+\begin{itemize}
+  \item {\bf Base cases:} $DP[0]=0$ (no coins) and $DP[1]=v_1$ (all values are positive).
+  \item {\bf Recurrence:} the best solution for the first $i$ coins either excludes coin $i$ or includes it. For example, for $i=17$:
+  \begin{itemize}
+    \item if coin 17 is not used, the value is $DP[16]$;
+    \item if it is used, the value is $v_{17}+DP[15]$.
+  \end{itemize}
+  So $DP[i]=\max(DP[i-1],\; v_i+DP[i-2])$.
+  \item {\bf Answer cell:} $DP[n]$, since by definition it is the solution to the original problem.
+\end{itemize}
+
+From a good definition, the base cases and the answer cell follow very naturally. The ingenuity is in the recurrence.
+
+Every quiz answer needs these four elements:
+\begin{enumerate}
+  \item the {\bf English definition} of what a cell holds,
+  \item the {\bf base cases},
+  \item the {\bf recurrence} (update rule),
+  \item the {\bf cell containing the answer}.
+\end{enumerate}
+You must be able to plug a number into your sentence. If a cell holds 13, then ``13 is the value of the best non-conflicting subset of the first $i$ coins'' must be a true statement. Be explicit about whether a cell is a length, a sum of values, etc.
+
+{\bf Tip:} do not confuse the {\em input} (often called $x$ or $A$) with the {\em solution} (the DP table) corresponding to it.
+
+\section{Longest Increasing Subsequence}
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Longest Increasing Subsequence (LIS)}
+
+{\bf Input:} A sequence $x_1,\dots,x_n$ of numbers.
+
+{\bf Goal:} Circle as many elements as possible (not necessarily consecutive) so that, read left to right, the circled elements are in strictly increasing order.
+}}
+
+For example, circling 1, 3, 4, 7, 8, 9 gives a strictly increasing subsequence.
+
+\subsection{The ``ends at'' formulation}
+$DP[i]$ is the length of the longest increasing subsequence that {\bf ends with} $x_i$. This forces every cell to describe a solution that uses element $i$. For example, if we are forced to end at a 2 and the only smaller element before it is a 1, the best we can do is $1,2$.
+
+\begin{itemize}
+  \item {\bf Recurrence:}
+  \[ DP[i] \;=\; 1 \;+\; \max_{\substack{j<i \\ x_j<x_i}} DP[j], \]
+  where the 1 is the marginal utility of $x_i$, and the max over an empty set is 0 (so $DP[i]=1$ when $x_i$ has no compatible predecessor).
+  \item {\bf Answer cell:} $\max_i DP[i]$, since the best subsequence can end anywhere.
+\end{itemize}
+
+What makes $j$ a {\em compatible predecessor} of $i$? It must be a predecessor ($j<i$) and its numerical value must be smaller ($x_j<x_i$).
+
+\subsection{Three notions of value}
+The word ``value'' can mean three different things:
+\begin{enumerate}
+  \item the {\bf input value} of an element (e.g.\ the input literally reads 4);
+  \item the {\bf marginal utility} of an element: what including it adds to the objective (here 1; for coins, $v_i$);
+  \item the {\bf value of the entire solution}, i.e.\ the DP entry: the best complete solution that breaks no rule and includes element $j$.
+\end{enumerate}
+
+\subsection{General shape of recurrences}
+Most recurrences in this course look like
+\[ DP[i] \;=\; \text{marginal utility of } i \;+\; \max_{j \text{ compatible predecessor of } i} DP[j] \]
+(or $\min$ if the objective is a cost). The goal is to fit each problem into this framework.
+
+\section{Prefix vs.\ ``Ends At'' Formulations}
+
+\begin{itemize}
+  \item {\bf Prefix:} $DP[i]$ is the best solution over the first $i$ elements, whether or not it uses element $i$. It automatically takes the maximum, so the answer is simply $DP[n]$.
+  \item {\bf Ends at:} $DP[i]$ is the best solution that uses element $i$ as its last element. It is the more fundamental formulation; the prefix version summarizes it, forgetting exactly which elements were used. The price is that the answer is the max (or min) of $DP[i]$ over the whole array, which is the same as keeping track of the prefix version separately.
+\end{itemize}
+
+\subsection{When the prefix formulation helps}
+For Coin Row with ``ends at'', we would need to know the best predecessor of coin $i$: coin $i-2$ or $i-3$? With positive values there is never a reason to skip three coins in a row (you could add the middle one for free), so it is one of the two, but which one depends on the values. E.g.\ if coin 6 is worth 7 and the candidates are coins 3 and 4, the total is $7$ plus the better of the two, and swapping their values changes the answer.
+
+With the prefix notation we do not care: the best we can do given that we take coin $i$ is $v_i + DP[i-2]$, since $DP[i-2]$ means ``whatever works best with coins up to $i-2$'', whether or not it uses coin $i-2$.
+
+{\bf Rule of thumb:} if you can abstract away exactly how a pick is glued to previous solutions (compatibility is easy to determine locally), move to the prefix notation. Defaulting to ``ends at'' is never wrong; the only cost is taking the max/min over the whole array at the end.
+
+\section{Design Tips: Choosing Base Cases}
+\begin{itemize}
+  \item If your base case looks like the update rule (does the same thing), you may be able to find a simpler base case.
+  \item In the Coin Row slides the update refers to two cells back. Instead of special-casing the first coin, we add a dummy entry $DP[0]=0$ and put the natural value in $DP[1]$, so from position 2 on we can always refer two cells back. Otherwise one would take a max of two things inside the base case, duplicating the update rule; it is more elegant to treat it as a special case of the rule.
+  \item This pays off when there are weird edge cases: the less special-case logic, the lower the chance of forgetting a base case.
+  \item This is like choosing base cases for recursion. In binary search we did not add a base case for a search range of one element; it would overlap heavily with the general case, so it is more elegant to leave it out.
+\end{itemize}
+
+\section{Worksheet Problem 3: Road Trip}
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Road Trip}
+
+{\bf Input:} Stops at mileposts $x_1<\dots<x_n$ along a road, with start $x_0=0$ and destination $x_n$.
+
+{\bf Goal:} Choose the stops at which to sleep, minimizing the total penalty, where a day covering $d$ miles costs $(300-d)^2$.
+}}
+
+Interpretation: traveling more than 300 miles a day is tiring, while traveling less wastes time (too many days on the road), so we want each day as close to 300 miles as possible. The square avoids an absolute value, and makes sense intuitively: 100 miles over the target in one day is worse than a small deviation for many days. The long statement has distracting details; the cost is almost an afterthought. The important part is fitting the problem into the framework above.
+
+\subsection{Recurrence}
+Let $DP[i]$ be the minimum total penalty of a travel plan from the start that ends at stop $i$. Pick the penultimate stop $j<i$: the best plan ending at $i$ is the best plan up to $j$ plus one final leg from $j$ to $i$. The leg costs only depend on the mileage, so
+\[ DP[i] \;=\; \min_{j<i}\Big( DP[j] + c(x_i-x_j)\Big), \qquad c(d)=(300-d)^2, \]
+with $DP[0]=0$ and the answer in $DP[n]$.
+
+\begin{itemize}
+  \item The marginal cost is the cost of the last leg, and the min ranges over {\em all} $j<i$: there is no notion of strict compatibility (unlike LIS, or problems with a minimum distance between picks, where choosing mile 17 rules out mile 20). You may stop at any hotel, or go from start to destination in one leg. All that matters is the cost of each leg, so the ``compatibility max'' is absorbed into the marginal cost.
+  \item In code, hide the messy square in a helper function (e.g.\ \texttt{getCost}) rather than expanding it. A more abstract cost $c_{ji}$ would work equally well.
+\end{itemize}
+
+\subsection{Running time}
+Each $DP[i]$ scans all earlier entries, so the algorithm takes $O(n^2)$. This is essentially Dijkstra on a DAG: nodes are ordered and each node points to every node ahead of it, giving $m=O(n^2)$ edges, and Dijkstra would take $O(n+m)=O(n^2)$.
+
+The DP does not exploit the structure of the leg costs: they are not arbitrary but decrease until the leg is 300 miles, then increase. Going straight from 0 to 1000 is very expensive, from 100 to 1000 a bit cheaper, and so on down to the cheapest leg at 700, after which it grows again. Because of this structure it can probably be done in $O(n\log n)$, but the plain version is $O(n^2)$.
+
+\section{Worksheet Problem 4: Restaurants}
+Problem 4 is conceptually very similar but without the messy cost. Each position has a value (the marginal utility of opening a restaurant there), but two restaurants cannot be too close together; this restriction defines which predecessors are compatible. The formula looks much like the one above:
+\[ DP[i] \;=\; \text{value of restaurant } i \;+\; \max_{j \text{ compatible with } i} DP[j], \]
+i.e.\ the value of the restaurant just picked plus the best solution ending at a compatible penultimate restaurant.
+
+\end{document}

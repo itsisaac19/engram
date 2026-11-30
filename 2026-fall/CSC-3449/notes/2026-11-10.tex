@@ -1,0 +1,268 @@
+% This is the LaTeX template file for homework for CSC549, Advanced Algorithm Design and Analysis.  When preparing homework solutions for this class, please use this template.
+%
+% This LaTeX template was created by the UC Berkeley EECS dept.
+%
+%
+
+\documentclass[twoside]{article}
+\setlength{\oddsidemargin}{0.25 in}
+\setlength{\evensidemargin}{-0.25 in}
+\setlength{\topmargin}{-0.6 in}
+\setlength{\textwidth}{6.5 in}
+\setlength{\textheight}{8.5 in}
+\setlength{\headsep}{0.75 in}
+\setlength{\parindent}{0 in}
+\setlength{\parskip}{0.1 in}
+
+%
+% add packages if you need them here:
+%
+
+\usepackage{amsmath,amsfonts,graphicx}
+\usepackage{algorithm,caption}
+\usepackage[noend]{algpseudocode}
+%
+% the following macro is used to generate the header.
+%
+\newcommand{\homework}{
+   \pagestyle{myheadings}
+   \thispagestyle{plain}
+   \newpage
+   \setcounter{page}{1}
+   \noindent
+   \begin{center}
+   \framebox{
+      \vbox{\vspace{2mm}
+    \hbox to 6.28in { {\bf CSC 349-01: Design and Analysis of Algorithms
+        \hfill Fall 2026} }
+       \vspace{4mm}
+       \hbox to 6.28in { {\Large \hfill Dynamic Programming Formulations:  November 10th, 2026 \hfill} }
+       \vspace{2mm}
+       \hbox to 6.28in { {\it Instructor: Rodrigo Canaan \hfill Scribe: Isaac Tsai} }
+      \vspace{2mm}}
+   }
+   \end{center}
+}
+
+
+% use these for theorems, lemmas, proofs, etc.
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newenvironment{proof}{{\bf Proof:}}{\hfill\rule{2mm}{2mm}}
+
+% **** you may define additional macros here:
+\algnewcommand\algorithmicinput{\textbf{Input:}}
+\algnewcommand\INPUT{\item[\algorithmicinput]}
+
+\algnewcommand\algorithmicoutput{\textbf{Output:}}
+\algnewcommand\OUTPUT{\item[\algorithmicoutput]}
+
+\begin{document}
+\homework
+
+\section{Announcements}
+
+\begin{itemize}
+  \item Today's task: work through the dynamic programming exercise sheet (posted on the whiteboard/online). For as many exercises as possible, write down the meaning of the table and fill it out on a small example.
+  \item For the quiz, you will typically not be asked to write a whole program; it is enough to give the core elements (table definition, base case, update rule, final solution).
+  \item Some extra office hours will be held on Thursday (few hours). If you are not available from 2 to 4 but have questions, send them by email.
+  \item There is a short break in the middle of the week (tomorrow).
+\end{itemize}
+
+\section{Dynamic Programming on ``Circle Some Items'' Problems}
+
+Most classroom-level dynamic programming problems are optimization problems where we choose a subset (or subsequence) of the input: given $n$ items, circle some of them, maximizing a notion of value (or minimizing a cost) without breaking any constraints.
+
+\begin{itemize}
+  \item {\bf Coin row:} value = total of chosen coins; constraint = no two adjacent coins. The constraint is {\em local}: picking coin $i$ only forbids coin $i-1$.
+  \item {\bf Longest increasing subsequence (LIS):} value = number of chosen elements; constraint = chosen elements are strictly increasing in order. The constraint is {\em long range}.
+\end{itemize}
+
+\subsection{Longest Increasing Subsequence}
+
+A {\em subsequence} is a subset of the input taken in order.
+
+\noindent\fbox{
+\parbox{\textwidth}{
+{\bf Longest Increasing Subsequence}
+
+    {\bf Input:} A sequence of numbers $A = [a_1,\dots,a_n]$.
+
+    {\bf Goal:} Return the maximum number of entries that can be circled such that each circled entry is strictly smaller than the next circled entry.
+}
+}
+
+Notes:
+\begin{itemize}
+  \item The circled elements need not be consecutive. (The {\em longest consecutive increasing} subsequence is a different problem, which can also be solved with DP.)
+  \item Strictness matters: with equal values (e.g., two 12s) you may pick either one but not both.
+  \item Sanity check: if you cannot even guess a plausible answer, you probably do not understand what the problem asks. Missing the optimum by one by hand is understandable; not knowing what a candidate looks like is not.
+\end{itemize}
+
+{\em Why is this harder than coin row?} If I assume element $17$ is in the optimal sequence, where is the previous element? It could be anywhere to the left. In coin row, choosing coin $i$ only rules out coin $i-1$. In LIS, choosing element $i$ may rule out nothing (if it is larger than everything before it, e.g.\ replacing $17$ by $200$) or may rule out many earlier elements (if it is small). So the key question is: if I pick this number, what is the best thing I could have picked to its left, and is it worth the constraint it imposes?
+
+\section{Two Formulations of the DP Table}
+
+Almost every problem in this unit can be solved with one of two meanings for the table.
+
+\begin{definition}[Prefix formulation]
+$D[i]$ = the best solution if the input consisted only of the first $i$ elements (no further constraint).
+\end{definition}
+
+\begin{definition}[Ends-at formulation]
+$E[i]$ = the best solution among those that are {\bf forced to select element $i$ as the last (rightmost) element}.
+\end{definition}
+
+The first step for any problem is to state in English what the value in each cell means. The second step is to build a small toy instance, fill out the tables, look for a pattern in which cells are used for each entry, and then try to {\em break} any rule you conjecture (e.g., if you think the choice is always among the previous two, try to construct an input where it is not).
+
+\subsection{Example}
+
+Take $A = [5,6,7,1,2,3,4]$ (hand-made to separate the two tables):
+
+\begin{center}
+\begin{tabular}{l|ccccccc}
+$i$ & 1 & 2 & 3 & 4 & 5 & 6 & 7\\
+\hline
+$A[i]$ & 5 & 6 & 7 & 1 & 2 & 3 & 4\\
+Prefix $D[i]$ & 1 & 2 & 3 & 3 & 3 & 3 & 4\\
+Ends-at $E[i]$ & 1 & 2 & 3 & 1 & 2 & 3 & 4
+\end{tabular}
+\end{center}
+
+The tables agree on the first few entries but diverge: after the 7, the prefix table stays flat at $3$ and hides the fact that a new increasing run $1,2,3,\dots$ is growing, whereas the ends-at table updates immediately. The prefix version {\bf loses information}: it does not record whether the element at position $i$ is part of the current best, so it is hard to tell from $D$ that anything changed.
+
+\subsection{Why Ends-At Gives a Usable Rule for LIS}
+
+To compute the answer at position $i$ with the prefix table, one would need to know which earlier solution can be extended by $A[i]$, but $D[j]$ does not say what value its sequence ends at, so there is no clear rule (e.g., for $A[i]=6$ we know the answer is $1+5$, but {\em which} 5 is hidden). With the ends-at table the rule is clear: $E[i]$ is one plus the best compatible sequence to the left, namely the largest $E[j]$ among positions $j<i$ with $A[j]<A[i]$.
+
+Compatibility depends on the {\em value} at which a subsequence ends, not just on its length or index. So the relationship is not local: the best compatible subsequence may end anywhere to the left.
+
+\subsection{LIS Recurrence}
+
+\begin{itemize}
+  \item {\bf Definition:} $E[i]$ = length of the longest increasing subsequence that ends with element $A[i]$.
+  \item {\bf Base case:} $E[1]=1$ (in general, $E[i]\ge 1$: the element alone).
+  \item {\bf Update rule:} with $j$ ranging over the possible penultimate elements,
+  \[
+    E[i] = 1 + \max\Bigl(\{0\}\cup\{E[j] : j<i,\ A[j]<A[i]\}\Bigr).
+  \]
+  The ``$1$'' is the value of picking one more element; the max term is the best element to extend from (longest length among compatible ones).
+  \item {\bf Final solution:} $\max_i E[i]$. (This is the prefix table's value, obtained from the ends-at table.)
+\end{itemize}
+
+\section{Weighted Activity Selection}
+
+The {\em activity selection problem} (in the greedy worksheet): given activities with start and finish times (think of live events you want to watch over a weekend), each watched in full, how many non-conflicting activities can you select? In the weighted version each activity has a weight (how happy you would be to watch it), and the goal is the best combined value with no conflicts.
+
+\noindent\fbox{
+\parbox{\textwidth}{
+{\bf Weighted Activity Selection}
+
+    {\bf Input:} Activities $1,\dots,n$, each with start time $s_i$, finish time $f_i$, and weight $w_i$.
+
+    {\bf Goal:} Select a set of pairwise non-overlapping activities of maximum total weight.
+}
+}
+
+Table meanings (to be written in English, as the first step of the worksheet):
+\begin{itemize}
+  \item {\bf Prefix:} $D[i]$ = best total weight using only the first $i$ activities.
+  \item {\bf Ends-at:} $E[i]$ = best total weight of a schedule whose last activity is activity $i$.
+\end{itemize}
+
+Once these two formulations are internalized, writing them for a new problem is nearly automatic. All homework problems can be solved with one of these two meanings (any problem needing something more complex will be flagged by the instructor).
+
+\section{Maximum Sum Contiguous Subarray}
+
+This is like LIS, except that we may not skip elements.
+
+\noindent\fbox{
+\parbox{\textwidth}{
+{\bf Largest Sum Interval}
+
+    {\bf Input:} A list of numbers $S = [S_1,\dots,S_n]$.
+
+    {\bf Goal:} Return the largest possible sum of a sequence of consecutive elements of $S$.
+}
+}
+
+\subsection{Example}
+
+For $S=[5,15,-30,10]$:
+
+\begin{center}
+\begin{tabular}{l|cccc}
+$i$ & 1 & 2 & 3 & 4\\
+\hline
+$S[i]$ & 5 & 15 & $-30$ & 10\\
+Prefix $D[i]$ (best interval within first $i$) & 5 & 20 & 20 & 20\\
+Ends-at $E[i]$ (best interval ending at $i$) & 5 & 20 & $-10$ & 10
+\end{tabular}
+\end{center}
+
+The prefix table says little for deciding what to do next: a long run of negative numbers could follow and the prefix value would still read $20$; the overall best so far cannot necessarily be extended into something useful. (One can stretch the example with many small numbers separated by negatives.) In the ends-at table, a negative entry clearly signals that whatever starts at position $i+1$ should {\em start anew} rather than extend the previous interval.
+
+\subsection{Recurrence}
+
+\[
+  E[i] = S[i] + \max(0, E[i-1]),\qquad E[1]=S[1],
+\]
+and the answer is $\max_i E[i]$.
+
+\section{Relating the Two Formulations}
+
+The ends-at table is more flexible: it always loses less information, and the prefix table can always be recovered from it. The prefix table is the {\em global best} of the first $i$ elements; the ends-at table is the best {\em constrained} to use the last element. The global best of the first $i$ elements either uses element $i$ or it does not, so
+\[
+  D[i] = \max\bigl(E[i],\ D[i-1]\bigr).
+\]
+Going from ends-at to prefix is always easy; starting from ends-at may lead to a slightly more cumbersome update rule, but most problems are easier to work with the ends-at version.
+
+\section{Greedy Activity Selection (Unweighted)}
+
+With no weights, activity selection has a greedy solution instead of a DP. (Some exam questions ask for proofs rather than running algorithms.)
+
+\noindent\fbox{
+\parbox{\textwidth}{
+{\bf Activity Selection}
+
+    {\bf Input:} Activities $A_1,\dots,A_n$ with start and finish times, sorted by {\bf finish time}.
+
+    {\bf Goal:} Select the maximum number of pairwise non-overlapping activities.
+}
+}
+
+\begin{algorithm}[H]
+\caption*{{\sc GreedyActivitySelection}($A_1,\dots,A_n$)}
+\begin{algorithmic}[1]
+\INPUT Activities sorted by finish time.
+\OUTPUT A maximum-size set of non-conflicting activities.
+\State $S \gets \emptyset$
+\While {activities remain}
+  \State pick the remaining activity $A$ with the earliest finish time; add it to $S$
+  \State remove $A$ and all activities that conflict with $A$
+\EndWhile
+\Return $S$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{claim}
+There is always an optimal schedule that contains $A_1$, the activity with the earliest finish time.
+\end{claim}
+
+\begin{proof}
+Suppose not, and take any optimal schedule $O$; let $B$ be the activity in $O$ with the earliest finish time. Any activity can relate to $A_1$ in one of these ways: it lies fully before $A_1$, fully contains $A_1$, is fully contained in $A_1$, or partially overlaps $A_1$ on either side. (Ties in start or end times are equivalent to starting a tiny bit earlier or later.)
+\begin{itemize}
+  \item $B$ lies fully before $A_1$, or is contained in $A_1$: impossible, because $A_1$ finishes first.
+  \item $B$ starts after $A_1$ ends: then $B$ does not conflict with $A_1$, so adding $A_1$ gives a strictly better schedule, contradicting optimality of $O$.
+  \item $B$ overlaps or contains $A_1$ (it starts before $A_1$ ends): since $B$ is the first to finish in $O$, all other activities in $O$ start after $B$ finishes, hence after $A_1$ finishes ($f(A_1)\le f(B)$). Replacing $B$ by $A_1$ introduces no new conflicts and keeps the same number of activities.
+\end{itemize}
+Either way there is an optimal schedule containing $A_1$, a contradiction. \
+\end{proof}
+
+In short: any alternative first activity is either compatible with $A_1$ (so $A_1$ can be added) or can be swapped for $A_1$ without introducing conflicts, because $A_1$ ends first.
+
+\end{document}

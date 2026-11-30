@@ -1,0 +1,230 @@
+% This is the LaTeX template file for homework for CSC549, Advanced Algorithm Design and Analysis.  When preparing homework solutions for this class, please use this template.
+%
+% This LaTeX template was created by the UC Berkeley EECS dept.
+%
+%
+
+\documentclass[twoside]{article}
+\setlength{\oddsidemargin}{0.25 in}
+\setlength{\evensidemargin}{-0.25 in}
+\setlength{\topmargin}{-0.6 in}
+\setlength{\textwidth}{6.5 in}
+\setlength{\textheight}{8.5 in}
+\setlength{\headsep}{0.75 in}
+\setlength{\parindent}{0 in}
+\setlength{\parskip}{0.1 in}
+
+%
+% add packages if you need them here:
+%
+
+\usepackage{amsmath,amsfonts,graphicx}
+\usepackage{algorithm,caption}
+\usepackage[noend]{algpseudocode}
+%
+% the following macro is used to generate the header.
+%
+\newcommand{\homework}{
+   \pagestyle{myheadings}
+   \thispagestyle{plain}
+   \newpage
+   \setcounter{page}{1}
+   \noindent
+   \begin{center}
+   \framebox{
+      \vbox{\vspace{2mm}
+    \hbox to 6.28in { {\bf CSC 349-01: Design and Analysis of Algorithms
+        \hfill Fall 2026} }
+       \vspace{4mm}
+       \hbox to 6.28in { {\Large \hfill Homework Review and DFS Edge Types:  October 13th, 2026 \hfill} }
+       \vspace{2mm}
+       \hbox to 6.28in { {\it Instructor: Rodrigo Canaan \hfill Scribe: Isaac Tsai} }
+      \vspace{2mm}}
+   }
+   \end{center}
+}
+
+
+% use these for theorems, lemmas, proofs, etc.
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newenvironment{proof}{{\bf Proof:}}{\hfill\rule{2mm}{2mm}}
+
+% **** you may define additional macros here:
+\algnewcommand\algorithmicinput{\textbf{Input:}}
+\algnewcommand\INPUT{\item[\algorithmicinput]}
+
+\algnewcommand\algorithmicoutput{\textbf{Output:}}
+\algnewcommand\OUTPUT{\item[\algorithmicoutput]}
+
+\begin{document}
+\homework
+
+\section{Announcements}
+
+\begin{itemize}
+  \item The lecture reviewed the graph-algorithm homework sheet (questions 9, 10, 13, 14, 17, 19, and a DFS edge-classification exercise).
+  \item The homework sheet downloaded from GitHub does not show the graphs unless opened in Word; the instructor will upload a PDF version.
+  \item Attendance was taken during the in-class work period, and there was a short break before the DFS worked example.
+  \item {\bf Try question 9 at home.} Come to office hours or email the instructor for guidance; its proof structure (see Section~\ref{sec:q19}) is a good model of what ``proof'' means in this class.
+  \item Exam note: a design question and its correctness proof may be asked separately, so that a flawed algorithm does not also force a flawed proof. Given an algorithm, you may be asked to prove it correct and to state its running time.
+\end{itemize}
+
+\section{Removing a Vertex from a Connected Graph}
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Vertex removal}
+
+{\bf Input:} A connected graph $G=(V,E)$.
+
+{\bf Goal:} Show there is a vertex $v$ such that $G-v$ is still connected.
+}}
+
+The proof is constructive: give a method that always finds such a vertex.
+
+\begin{theorem}
+Every connected graph has a vertex whose removal leaves the graph connected.
+\end{theorem}
+
+\begin{proof}
+Run DFS on $G$ to obtain a spanning tree $T$. A tree with at least two vertices has a leaf $\ell$ (a single-vertex graph is trivial). A leaf is attached only to its parent, so no path between other vertices of $T$ passes through it, and $T-\ell$ is still connected and spans $V\setminus\{\ell\}$. Extra edges of $G$ only help, so $G-\ell$ is connected.
+\end{proof}
+
+\begin{itemize}
+  \item {\em What property of trees helps?} Not ``no cycles'': that would only suggest picking a vertex on a cycle, and a tree has none. The useful property is that {\bf trees have leaves}, and removing a leaf cannot disconnect a tree.
+  \item The instructor considers ``removing a leaf from a tree keeps it connected'' self-evident and would not ask for its proof; the point of the question is identifying the method (DFS $\to$ spanning tree $\to$ any leaf).
+\end{itemize}
+
+\section{Odd-Length Cycles (Question 10)}
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Odd cycle detection}
+
+{\bf Input:} A graph $G=(V,E)$.
+
+{\bf Goal:} Decide whether $G$ contains a cycle of odd length.
+}}
+
+{\bf Undirected case.} Run DFS and 2-color vertices by tree depth (red, black, red, \dots). A back edge joins same-colored vertices iff it closes an odd cycle (equivalently, compare parities of pre/post numbers). A back edge from red to black closes an even cycle, and we never need to look at it again.
+
+{\bf Directed case.} This breaks, because directed DFS also produces {\bf cross edges}.
+\begin{itemize}
+  \item A red--black back edge does not rule out an odd cycle: a cycle can use a cross edge from another branch together with a back edge. For example, a 3-cycle may consist of tree edges, a cross edge into another branch, and a back edge. The search finds the odd cycle only if it is started from the right vertex.
+  \item Checking locally (``does the vertex we just crossed into have a back edge?'') also fails: for a longer cycle (e.g.\ of length 5), nothing at the vertex $B$ reveals the danger.
+  \item Starting the search from $E$ instead of $A$ on the same graph makes the cycle appear as a tree path plus a back edge.
+\end{itemize}
+
+{\bf Simple solution:} run DFS from {\bf every} vertex as the root ($n$ searches). There may be a linear-time method using a constant number of passes while tracking extra information, but the instructor is not aware of one. Directed graphs are not discussed much in class, which is why this is worth knowing as an exercise.
+
+\section{Single Back Edge and Cycles (Questions 13 and 14)}
+
+\subsection{Question 13 (undirected)}
+{\em If a DFS on an undirected graph $G$ produces exactly one back edge, can we choose an edge whose removal makes $G$ acyclic?} This is {\bf true}: remove that back edge; what remains is the DFS tree, which has no cycles.
+
+\subsection{Question 14 (directed)}
+Question 14 is not simply Question 13 with ``directed'' substituted. The statement is: if a directed graph is cyclic but can be made acyclic by removing a single edge, then DFS finds exactly one back edge. This is {\bf false}. A counterexample must be cyclic, become acyclic after removing one edge (not necessarily a back edge), and yet DFS must find two or more back edges.
+
+{\bf Counterexample.} Vertices $A,B,C,D$ with edges $A\to B$, $B\to C$, $C\to A$, $B\to D$, $D\to A$.
+\begin{itemize}
+  \item DFS from $A$: go to $B$, which has neighbors $C$ and $D$. $C$'s only edge goes to $A$, a back edge. Backtrack to $B$ and visit $D$, whose only edge $D\to A$ is also a back edge. So DFS finds two back edges.
+  \item Removing the single edge $A\to B$ breaks both cycles, so the graph can be made acyclic.
+\end{itemize}
+{\bf General idea:} a critical edge shared by many cycles (a start vertex $s$, the critical edge, then branches that each return to $s$). Once it is removed, every path leads to a sink, so no cycles remain. Arbitrarily many cycles can share the one edge, giving arbitrarily many back edges.
+
+The DFS must be run on the {\em original} graph, not the graph with the edge removed. Many first attempts failed by mislabeling back versus cross edges or by starting the search from the wrong vertex.
+
+\section{DFS Edge Classification}
+
+\subsection{Edge Types}
+Let $T$ be the DFS forest and consider an edge $u\to v$.
+
+\begin{center}
+\begin{tabular}{l|p{4.6in}}
+Type & Meaning \\ \hline
+Tree edge & an edge of the DFS tree (discovers a new vertex) \\
+Back edge & $v$ is an ancestor of $u$: reachable from $u$ going only {\em up} the tree; indicates a cycle \\
+Forward edge & $v$ is a non-child descendant of $u$: reachable going only {\em down} the tree; a shortcut \\
+Cross edge & neither: reaching $v$ from $u$ requires going up and then down another branch (siblings, cousins, uncles, \dots)
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item ``Forward edge'' is the standard term; writing ``front edge'' would not be penalized.
+  \item Common mistake: $G$ is not a descendant of $K$ (they only share the ancestor $A$), so $K\to G$ is a {\bf cross} edge, not a forward edge. A forward edge requires the target to be a descendant of the source.
+  \item Cross edges also arise between different trees of the DFS forest. It can help to imagine a super-root $\Omega$ that starts the searches from $A$ and from each later unvisited vertex; then such an edge is analogous to any other cross edge.
+  \item If all children of a vertex are drawn at the same level, vertices at the same level have pre and post numbers of the same parity. Be careful with the post number when backtracking a long way.
+  \item Drawing tips: align children of the same vertex at one level; hard-to-draw cross edges may be listed separately (``other cross edges''), and the reader understands cross edges to be those drawn plus those listed. Visit out-neighbors in alphabetical order.
+\end{itemize}
+
+\subsection{Worked Example}
+DFS from $A$ on the 12-vertex homework graph, visiting out-neighbors alphabetically. The DFS tree is: $A\to D$, $A\to K$; $D\to B$, $D\to H$, $D\to J$; $B\to C$, $B\to E$; $C\to F$; $H\to G$; $J\to I$; $K\to L$.
+
+\begin{center}
+\begin{tabular}{c|cccccccccccc}
+Vertex & A & D & B & C & F & E & H & G & J & I & K & L \\ \hline
+Pre  & 1 & 2 & 3 & 4 & 5 & 8 & 11 & 12 & 15 & 16 & 20 & 21 \\
+Post & 24 & 19 & 10 & 7 & 6 & 9 & 14 & 13 & 18 & 17 & 23 & 22
+\end{tabular}
+\end{center}
+The last post number is $24=2\cdot 12$, as expected for 12 vertices.
+
+\begin{center}
+\begin{tabular}{l|l}
+Back edges & $C\to D$, $G\to D$, $I\to D$, $L\to A$ \\
+Forward edges & $D\to E$ (to a grandchild), $A\to F$ \\
+Cross edges & $E\to C$, $I\to B$, $K\to G$
+\end{tabular}
+\end{center}
+
+\section{Modeling Word Transformation as a Graph (Question 17)}
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Word transformation}
+
+{\bf Input:} A source word and a target word.
+
+{\bf Goal:} Transform the source into the target in as few steps as possible, where each step changes one character, adds one character (at the start, at the end, or between letters), or removes one character, and every intermediate string is a valid English word.
+}}
+
+This is a graph modeling question: we are not asked to solve a particular pair (e.g.\ \emph{watermelon} to \emph{airplane}), only to say which graph problem it is.
+
+\begin{itemize}
+  \item {\bf Vertices:} English words. Each word is a single vertex, so reaching \emph{cat} by different routes means reaching the same vertex.
+  \item {\bf Edges:} one operation between two words, e.g.\ \emph{cat}--\emph{cut} (swap), \emph{cat}--\emph{chat} (add). There is no edge \emph{cut}--\emph{chat}, since that takes two operations.
+  \item {\bf Directed or undirected?} Undirected: every operation is reversible (swap back; add and remove the same letter) and both words are valid.
+  \item {\bf Problem:} {\bf shortest path} from source to target. All operations cost 1, so {\bf BFS} solves it (Dijkstra would reduce to BFS). Some pairs of words may be unreachable.
+\end{itemize}
+
+Connection to later material: if intermediate strings need not be words, the minimum number of operations is the Levenshtein (edit) distance, covered in dynamic programming. It is used for autocorrect; costs can be weighted by how likely each typo is.
+
+\section{Longest Prerequisite Chain (Question 19)}
+\label{sec:q19}
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Minimum number of quarters}
+
+{\bf Input:} A curriculum of $n$ mandatory courses, as a directed graph with a vertex per course and an edge $p\to c$ if $p$ is a prerequisite of $c$.
+
+{\bf Goal:} Find the minimum number of quarters needed to complete the curriculum, assuming any number of courses can be taken in parallel.
+}}
+
+\begin{itemize}
+  \item The graph must be a DAG (a cycle would make the curriculum impossible), and the bottleneck is the {\bf longest path}.
+  \item Most algorithm questions are BFS or DFS plus a small tweak, but {\bf neither plain BFS nor plain DFS works here}. BFS depth gives shortest distances, so a vertex reachable by both a short and a long prerequisite chain (via a cross edge) gets the short depth. Plain DFS does not directly give longest paths either.
+  \item A useful setup: add a source vertex pointing to all courses without prerequisites, so one search suffices with no restarts.
+  \item The class did not settle the solution (probably a modified search on a DAG, possibly linear time) and moved on. Dijkstra is not relevant, since all costs are 1.
+\end{itemize}
+
+\subsection{Question 9: What a Proof Should Contain}
+For ``algorithm decides whether a cycle contains edge $e$'', the proof consists of two statements, each a rehash of the standard DFS cycle argument:
+\begin{enumerate}
+  \item If there is a cycle containing $e$, the algorithm answers yes.
+  \item If there is no cycle containing $e$, the algorithm answers no.
+\end{enumerate}
+The algorithm runs DFS after a small modification of the graph. Work on this at home.
+
+\end{document}

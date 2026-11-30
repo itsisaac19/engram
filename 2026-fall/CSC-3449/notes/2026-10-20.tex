@@ -1,0 +1,254 @@
+% This is the LaTeX template file for homework for CSC549, Advanced Algorithm Design and Analysis.  When preparing homework solutions for this class, please use this template.
+%
+% This LaTeX template was created by the UC Berkeley EECS dept.
+%
+%
+
+\documentclass[twoside]{article}
+\setlength{\oddsidemargin}{0.25 in}
+\setlength{\evensidemargin}{-0.25 in}
+\setlength{\topmargin}{-0.6 in}
+\setlength{\textwidth}{6.5 in}
+\setlength{\textheight}{8.5 in}
+\setlength{\headsep}{0.75 in}
+\setlength{\parindent}{0 in}
+\setlength{\parskip}{0.1 in}
+
+%
+% add packages if you need them here:
+%
+
+\usepackage{amsmath,amsfonts,graphicx}
+\usepackage{algorithm,caption}
+\usepackage[noend]{algpseudocode}
+%
+% the following macro is used to generate the header.
+%
+\newcommand{\homework}{
+   \pagestyle{myheadings}
+   \thispagestyle{plain}
+   \newpage
+   \setcounter{page}{1}
+   \noindent
+   \begin{center}
+   \framebox{
+      \vbox{\vspace{2mm}
+    \hbox to 6.28in { {\bf CSC 349-01: Design and Analysis of Algorithms
+        \hfill Fall 2026} }
+       \vspace{4mm}
+       \hbox to 6.28in { {\Large \hfill Greedy Shortest Paths in Weighted Graphs:  October 20th, 2026 \hfill} }
+       \vspace{2mm}
+       \hbox to 6.28in { {\it Instructor: Rodrigo Canaan \hfill Scribe: Isaac Tsai} }
+      \vspace{2mm}}
+   }
+   \end{center}
+}
+
+
+% use these for theorems, lemmas, proofs, etc.
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newenvironment{proof}{{\bf Proof:}}{\hfill\rule{2mm}{2mm}}
+
+% **** you may define additional macros here:
+\algnewcommand\algorithmicinput{\textbf{Input:}}
+\algnewcommand\INPUT{\item[\algorithmicinput]}
+
+\algnewcommand\algorithmicoutput{\textbf{Output:}}
+\algnewcommand\OUTPUT{\item[\algorithmicoutput]}
+
+\begin{document}
+\homework
+
+\section{Announcements}
+
+\begin{itemize}
+  \item Due at the \textbf{start of next class}: fill out the table in Exercise 2 of the worksheet (the graph at the end of page 3), giving the order in which vertices are settled and edges relaxed when running the shortest-path algorithm by hand. These will be collected. You may work from the pseudocode or from the ``ants'' intuition below; when working by hand it does not matter whether you think of the schedule as an array or a heap.
+  \item Worksheet edits to make (the instructor is updating the materials during the course and the worksheet does not yet contain everything from today):
+  \begin{itemize}
+    \item Page 1: add that $\delta(v,v)=0$ by convention, in addition to $\delta(u,v)=\infty$ when $v$ is unreachable from $u$ (as for unweighted graphs).
+    \item Line 3.1: comment that this is an expensive operation.
+    \item Line 3.4: note that this is cheaper with adjacency lists than with an adjacency matrix.
+    \item The invariant and the greedy-choice lemma below are not yet on the worksheet; they will appear on a future worksheet.
+  \end{itemize}
+  \item Next class: Dijkstra's algorithm with a heap, and a formal comparison of time and space trade-offs.
+\end{itemize}
+
+\section{Greedy Algorithms}
+
+An optimization problem has a set of options and a function to optimize, but that characterizes the \emph{problem}, not the algorithm. An algorithm for an optimization problem is \textbf{greedy} when it makes the \emph{locally} best choice at each step: it uses a local estimate of a good direction, follows it, and never looks forward or backward. (Some algorithms that allow a little backtracking are still called greedy, but this is the main characterization.)
+
+{\em What makes an algorithm for an optimization problem greedy?}
+
+\section{Shortest Paths in Weighted Graphs}
+
+\subsection{Definitions}
+
+A \textbf{weighted graph} is a graph in which each edge carries a number, typically interpreted as a cost (distance covered, toll paid, travel time under traffic, \dots). Weights need not satisfy the triangle inequality; the graph need not correspond to points in Euclidean space.
+
+\begin{itemize}
+  \item In an unweighted graph the length of a path is its number of edges.
+  \item In a weighted graph the \textbf{cost} of a path is the sum of its edge weights. For short we also call this the \emph{length} of the path, and the minimum over all paths the \emph{distance}.
+\end{itemize}
+
+The distance $\delta(u,v)$ is the minimum cost over all paths from $u$ to $v$; by convention $\delta(u,v)=\infty$ if $v$ is unreachable from $u$ and $\delta(v,v)=0$. For undirected graphs we speak of the distance between $u$ and $v$; for directed graphs, the distance \emph{from} $u$ \emph{to} $v$.
+
+Breadth-first search no longer suffices: it finds the path with the fewest edges, which need not be the cheapest. For example, a single edge of weight $17$ may be worse than two edges of weights $3+5$ (and changing one weight can flip which path is best). In the class example, going from $S$ to $T$ one path costs $18$ and another costs $31$.
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Single-Source Shortest Paths (nonnegative weights)}
+
+{\bf Input:} A weighted graph $G=(V,E)$ with edge weights $w(e)\ge 0$ (directed or undirected) and a source (root) vertex $r$.
+
+{\bf Goal:} For every vertex $v$, compute the distance $\delta(r,v)$ (and a shortest path from $r$ to $v$ if one exists).
+}}
+
+\subsection{Upper Bounds and Relaxation}
+
+\textbf{Key observation.} If $d[u]$ is the cost of some known path from $r$ to $u$ and $(u,v)$ is an edge of weight $w$, then that path followed by the edge is a path from $r$ to $v$ of cost $d[u]+w$. Since the distance is the minimum over all paths, this is an \emph{upper bound}: $\delta(r,v)\le d[u]+w$. A shorter path may exist, in which case the distance is lower; otherwise this is the distance.
+
+\textbf{Relaxing} the edge $(u,v)$ means: if $d[u]+w(u,v)<d[v]$, set $d[v]\gets d[u]+w(u,v)$ (and record $u$ as the parent of $v$). Each $d[v]$ is the best estimate (upper bound) found so far, and relaxation only ever decreases it.
+
+\textbf{The ordering issue.} If we relax an edge out of $u$ and later find a better path to $u$, the estimate for $v$ (and for everything downstream) must be redone. This is messy and expensive. So we only relax edges out of \textbf{settled} vertices, those whose distance we know for certain, and we declare a vertex settled only when its estimate can no longer improve. Relaxing from an unsettled vertex still gives a valid estimate, but one that may need revising.
+
+\subsection{Invariant and Greedy Heuristic}
+
+The easiest vertex to settle is the root itself: $\delta(r,r)=0$.
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Invariant.} At every iteration, for every vertex $u$:
+\begin{itemize}
+  \item if $u$ is settled, then $d[u]=\delta(r,u)$;
+  \item if $u$ is unsettled, then $d[u]\ge\delta(r,u)$ (an upper bound on the true distance).
+\end{itemize}
+}}
+
+\textbf{Initialization.} $d[r]=0=\delta(r,r)$ and $d[v]=\infty\ge\delta(r,v)$ for all other $v$. (Initially nothing is settled.)
+
+\textbf{Greedy heuristic.} In each iteration, settle the \emph{unsettled vertex with minimum $d$}, then relax all edges leaving it.
+
+\textbf{Preserving the invariant for unsettled vertices.} Relaxation never increases $d$; so if $d[v]$ was an upper bound on $\delta(r,v)$ it still is (it stayed the same or decreased to the cost of a real path). The core of the proof is that the settled vertex really has its true distance.
+
+\subsection{The Algorithm}
+
+\begin{algorithm}[H]
+\caption*{{\sc ShortestPath($G$, $r$)} (Dijkstra's algorithm)}\label{alg:dijkstra}
+\begin{algorithmic}[1]
+
+\INPUT A weighted graph $G=(V,E)$ with nonnegative weights $w$, and a root $r\in V$.
+
+\OUTPUT $d[v]=\delta(r,v)$ for every $v\in V$.
+
+\For {each $v\in V$}
+\State $d[v]\gets\infty$; $settled[v]\gets$ false
+\EndFor
+\State $d[r]\gets 0$
+\While {some vertex is unsettled}
+\State $u\gets$ an unsettled vertex with minimum $d[u]$ \Comment{3.1}
+\If {$d[u]=\infty$}
+\State \textbf{break} \Comment{remaining vertices are unreachable}
+\EndIf
+\State $settled[u]\gets$ true
+\For {each edge $(u,v)$ leaving $u$} \Comment{3.4}
+\If {$d[u]+w(u,v)<d[v]$}
+\State $d[v]\gets d[u]+w(u,v)$
+\EndIf
+\EndFor
+\EndWhile
+\Return $d$
+\end{algorithmic}
+\end{algorithm}
+
+In the first iteration everything is unsettled and the minimum is the root. If all remaining unsettled vertices have $d=\infty$, no edge ever led to them, so they are unreachable and we stop. The whole algorithm is just the greedy heuristic applied in a loop, plus initialization and early exit.
+
+\subsection{Correctness}
+
+\begin{lemma}\label{lem:settle}
+Suppose all edge weights are nonnegative and the invariant holds at the start of an iteration. Let $u$ be an unsettled vertex of minimum $d[u]$. Then $d[u]=\delta(r,u)$.
+\end{lemma}
+
+\begin{proof}
+By the invariant $d[u]\ge\delta(r,u)$. Suppose for contradiction that $d[u]>\delta(r,u)$. Then there is a path $P$ from $r$ to $u$ with cost $\delta(r,u)<d[u]$ (strictly better than the best path found so far). $P$ starts at the settled vertex $r$ and ends at the unsettled vertex $u$, so it contains an unsettled vertex; let $w$ be the \emph{first} unsettled vertex on $P$ and $z$ its predecessor on $P$, which is settled. (It is possible that $w=u$.)
+
+Since $z$ is settled, by the invariant $d[z]=\delta(r,z)$, which is the cost of the prefix of $P$ up to $z$ (a prefix of a shortest path is a shortest path). When $z$ was settled we relaxed $(z,w)$, so
+\[
+d[w]\le d[z]+w(z,w)=\delta(r,z)+w(z,w)=\text{cost of the prefix of $P$ up to $w$}\le \text{cost}(P)=\delta(r,u)<d[u],
+\]
+where the second-to-last inequality uses nonnegative weights.
+
+\textbf{Case $w\ne u$.} Then $w$ is unsettled with $d[w]<d[u]$, contradicting that $u$ has minimum $d$ among unsettled vertices (the heuristic should have picked $w$ instead of $u$). Whether other paths to $w$ exist is irrelevant to this contradiction.
+
+\textbf{Case $w=u$.} Then the argument gives $d[u]\le\delta(r,u)<d[u]$ directly, so a relaxation step must have gone wrong: relaxing $(z,u)$ should have set $d[u]\le d[z]+w(z,u)$, and relaxing any other predecessor $z'$ cannot have increased it. Contradiction.
+\end{proof}
+
+Together with the observation that relaxation preserves upper bounds, the lemma shows that the invariant is maintained at every iteration, hence the algorithm is correct. (The main picture to remember: a root with settled vertices, a frontier of unsettled ones, and an alternate better path that must leave the settled region through some unsettled $w$ whose estimate is already smaller.) Time complexity is discussed next.
+
+\section{Implementation and Running Time}
+
+\subsection{Naive implementation}
+
+Implement line 3.1 with an explicit $O(n)$ scan over all vertices (skip settled ones, track the smallest $d$). Over the $n$ iterations this costs $O(n^2)$, and relaxing every edge costs $O(m)$ in total, giving $O(n^2+m)$. Since $m=O(n^2)$ in the worst case (at most about $n(n-1)/2$ edges in an undirected graph), this is $O(n^2)$. Here $O$ is used as an upper bound, which is adequate.
+
+\textbf{Dense vs. sparse.} If the graph is dense ($m\approx n^2$), looking at every edge already costs $n^2$, so the double loop over vertices adds nothing. The heap-based Dijkstra pays a logarithmic heap overhead per edge, giving roughly $n^2\log n$ on dense graphs, so the plain scan is actually better there. There is a density threshold past which scanning wins; the heap helps only when the graph is sparse. (A table summarizing these trade-offs will come with Dijkstra next class.)
+
+\subsection{Representation matters}
+
+Usually we ignore whether a graph is stored as an adjacency list or matrix, but here it matters:
+\begin{center}
+\begin{tabular}{l|l}
+Representation & Cost of line 3.4 (edges out of $u$) \\ \hline
+Adjacency list & $O(\deg(u))$ \\
+Adjacency matrix & $O(n)$ per vertex, even if $u$ has few neighbors (scans non-edges too)
+\end{tabular}
+\end{center}
+In the worst case ($\approx n^2$ edges) these distinctions vanish; for sparse graphs (most vertices have few neighbors) both the scan in 3.1 and the representation in 3.4 matter.
+
+\textbf{Notation.} The pseudocode uses array notation, $d[v]$ with vertices as indices (as in Wikipedia and most books). One can equally think of objects, e.g.\ \texttt{u.neighbors} and updating a field \texttt{v.d}.
+
+\section{Alternative Intuition: Ants and Alarms}
+
+\subsection{Breadth-first search on a subdivided graph}
+
+BFS fails on weighted graphs, but we can hack it: replace each edge of weight $k$ by a path of $k$ edges through $k-1$ dummy nodes. Running BFS on this graph and then deleting the dummies yields exactly the shortest paths and costs of Dijkstra. (E.g. with $A\!-\!B$ of weight $2$, $B\!-\!C$ of weight $3$, $A\!-\!C$ of weight $6$, the path $A,B,C$ has $5$ edges versus $6$ for $A,C$.)
+
+{\em What is the issue with this?} The graph becomes much bigger (larger $n$ and $m$), costing more space and time, especially with large weights, even when the paths themselves are simple.
+
+\subsection{Ant simulation}
+
+Imagine $A$ is the capital of an ant empire and wants the cheapest way to each colony. In a simulation, at each time step the ants advance one unit of weight along every edge. The first time an ant reaches a vertex, that time is its distance (an earlier ant would otherwise have arrived already); later arrivals are ignored. In the example: $B$ is reached at time $2$ ($d[B]=2$), $C$ at time $5$ via $B$, and the ants coming directly along the weight-$6$ edge arrive at time $6$ as a late arrival and are ignored.
+
+Simulating every unit step recreates the dummy nodes, but we can be smarter and set \emph{alarms} only for moments ants reach real vertices. At time $0$ from $A$ we schedule arrivals at $B$ (time $2$) and $C$ (time $6$). At time $2$ the alarm for $B$ is the first arrival, so $d[B]=2$; we then schedule an arrival at $C$ at time $2+3=5$, which rings before the one for $6$. At time $5$, $d[C]=5$; at time $6$ the remaining alarm is for an already-settled vertex and is discarded.
+
+\begin{algorithm}[H]
+\caption*{{\sc ScheduleShortestPath($G$, $r$)}}\label{alg:schedule}
+\begin{algorithmic}[1]
+
+\INPUT A weighted graph $G$ with nonnegative weights and a root $r$.
+
+\OUTPUT $d[v]=\delta(r,v)$ for every reachable $v$.
+
+\State $S\gets\{(r,0,\text{none})\}$ \Comment{schedule of events $(u,t,\text{parent})$}
+\While {$S$ is not empty}
+\State remove from $S$ the event $(u,t,p)$ with smallest $t$
+\If {$u$ is already settled}
+\State \textbf{continue} \Comment{late arrival, ignore}
+\EndIf
+\State mark $u$ settled; $d[u]\gets t$; $parent[u]\gets p$
+\For {each edge $(u,v)$ with weight $w$}
+\State add $(v,t+w,u)$ to $S$
+\EndFor
+\EndWhile
+\end{algorithmic}
+\end{algorithm}
+
+Finding the smallest time by scanning $S$ is expensive, but $S$ can be stored in a \textbf{heap}. This is the schedule that Dijkstra's algorithm uses.
+
+\subsection{Avoiding duplicates: ants with telephones}
+
+A smarter variant avoids duplicate events: when visiting a vertex at time $t$, the ants phone each neighbor and say ``I could arrive at time $t+w$; should I come?'' The neighbor answers yes if it has no scheduled arrival or only a later one, or ``don't bother'' if it already has an earlier arrival. Each colony then tracks only its earliest known arrival. This corresponds to the heap \emph{decrease-key} operation, whereas the version above corresponds to heaps that allow duplicate entries. The trade-offs will be discussed formally next class.
+
+\end{document}

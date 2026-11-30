@@ -1,0 +1,384 @@
+\documentclass[twoside]{article}
+\setlength{\oddsidemargin}{0.25 in}
+\setlength{\evensidemargin}{-0.25 in}
+\setlength{\topmargin}{-0.6 in}
+\setlength{\textwidth}{6.5 in}
+\setlength{\textheight}{8.5 in}
+\setlength{\headsep}{0.75 in}
+\setlength{\parindent}{0 in}
+\setlength{\parskip}{0.1 in}
+
+%
+% add packages if you need them here:
+%
+
+\usepackage{amsmath,amsfonts,graphicx}
+\usepackage{algorithm,caption}
+\usepackage[noend]{algpseudocode}
+%
+% the following macro is used to generate the header.
+%
+\newcommand{\homework}{
+   \pagestyle{myheadings}
+   \thispagestyle{plain}
+   \newpage
+   \setcounter{page}{1}
+   \noindent
+   \begin{center}
+   \framebox{
+      \vbox{\vspace{2mm}
+    \hbox to 6.28in { {\bf CSC 349-01: Design and Analysis of Algorithms
+        \hfill Fall 2026} }
+       \vspace{4mm}
+       \hbox to 6.28in { {\Large \hfill DFS Bookkeeping and Directed Graphs: September 29th, 2026 \hfill} }
+       \vspace{2mm}
+       \hbox to 6.28in { {\it Instructor: Rodrigo Canaan \hfill Scribe: Isaac Tsai} }
+      \vspace{2mm}}
+   }
+   \end{center}
+}
+
+
+% use these for theorems, lemmas, proofs, etc.
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newenvironment{proof}{{\bf Proof:}}{\hfill\rule{2mm}{2mm}}
+
+% **** you may define additional macros here:
+\algnewcommand\algorithmicinput{\textbf{Input:}}
+\algnewcommand\INPUT{\item[\algorithmicinput]}
+
+\algnewcommand\algorithmicoutput{\textbf{Output:}}
+\algnewcommand\OUTPUT{\item[\algorithmicoutput]}
+
+\begin{document}
+\homework
+
+\section{Announcements}
+
+\begin{itemize}
+	\item The instructor could not find the next part of the course in the new slide format (possibly on a previous class's Canvas page) and will check. For now we work from the big PDF with all the slides, the previous version of the slides, as a backup.
+	\item The homework sheet is on the course GitHub, one level above the slides folder. Start working on it now: the first part is conceptual questions about graph representations (time complexity of queries and space complexity of each representation; hash maps omitted), followed by a large question asking for a full DFS trace ``with all the bells and whistles'' (roots of each search tree, parent of a given vertex, the path from a root to a given vertex, pre/post numbers, etc.). Expect something like it on the exam, probably with a smaller graph and possibly a directed one. The remaining questions (through 8) are about undirected graphs and mostly ask you to design an algorithm that runs DFS, possibly with a small modification.
+	\item Study for the exam from the homework sheet.
+	\item Quiz 1 was handed back; solutions to two of its problems were reviewed in class (see the last section).
+	\item Directed graphs were not finished today; we continue on Thursday. The worked directed-graph example is still to come.
+	\item The class was given five minutes at the end of lecture to review their notes, redraw the graph they built (not the one from lecture), and look for mistakes in the numbering and edge classification. The instructor also took questions during this time.
+\end{itemize}
+
+\section{Recap: Recording Information During DFS}
+
+\subsection{Pre- and Post-Visit Procedures}
+
+DFS is implemented by adding two hooks to the recursive procedure: a {\sc PreVisit} step, run as soon as a recursive call starts (the vertex is first discovered), and a {\sc PostVisit} step, run right as the call is about to return (the vertex is finished). A search can be viewed as a series of events: discovering a new vertex and finishing a vertex.
+
+The interval between a vertex's pre number and post number is how long the vertex was on the call stack, i.e.\ executing. We keep a global clock, incremented at every pre-visit and every post-visit.
+
+\begin{algorithm}[H]
+\caption*{{\sc DFSVisit($G$, $v$)}}
+\begin{algorithmic}[1]
+\INPUT A graph $G$ and a vertex $v$ that has not been discovered.
+\OUTPUT Nothing; sets pre, post, and component numbers.
+
+\State mark $v$ as discovered
+\State $\text{pre}[v] \gets \text{clock}$; \ $\text{clock} \gets \text{clock}+1$
+\State $\text{comp}[v] \gets \text{compCount}$
+\For {each neighbor $u$ of $v$}
+  \If {$u$ is not discovered}
+    \State {\sc DFSVisit}($G$, $u$)
+  \EndIf
+\EndFor
+\State $\text{post}[v] \gets \text{clock}$; \ $\text{clock} \gets \text{clock}+1$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Component Numbers}
+
+The version of DFS that takes only a graph loops over all vertices. Each call to {\sc DFSVisit} from the outer loop maps out one entire connected component, so a second counter that increments on each such restart gives every vertex a component number.
+
+\begin{algorithm}[H]
+\caption*{{\sc DFS($G$)}}
+\begin{algorithmic}[1]
+\INPUT A graph $G=(V,E)$.
+\OUTPUT Pre, post, and component numbers for every vertex.
+
+\State mark every vertex as not discovered; $\text{clock} \gets 1$; $\text{compCount} \gets 0$
+\For {each vertex $v \in V$}
+  \If {$v$ is not discovered}
+    \State $\text{compCount} \gets \text{compCount}+1$
+    \State {\sc DFSVisit}($G$, $v$)
+  \EndIf
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+These bookkeeping details are minor from a theoretical standpoint, but in practice being able to take a known algorithm and record extra information as it executes is very important.
+
+\section{Directed Graphs}
+
+\subsection{Modeling with Directed vs.\ Undirected Graphs}
+
+{\em What real-world problems are best modeled by a directed graph, and which by an undirected one?}
+
+\begin{itemize}
+	\item {\bf Directed} (relationship need not be reciprocal, or something flows):
+	\begin{itemize}
+		\item Recipes: ingredients (onions, diced tomatoes) feed into steps such as ``mix''.
+		\item Social media ``follows'': following someone does not mean they follow you back.
+		\item Hierarchies: family trees, or which classes extend which in an object-oriented schema.
+		\item Flows: sewage, food webs (who eats whom; rarely reciprocal).
+		\item Web pages: your page linking to Wikipedia does not mean Wikipedia links to you.
+	\end{itemize}
+	\item {\bf Undirected} (symmetric): friendships, or mutual connections such as LinkedIn connections.
+\end{itemize}
+
+\subsection{Definitions}
+
+In a directed graph an edge can exist in one direction but not the other. The ordered pair $(F,C)$ is an edge going from $F$ to $C$, while $(C,F)$ is a different pair that need not be an edge of the graph.
+
+\begin{definition}
+The {\bf in-degree} of a vertex is the number of edges going into it; the {\bf out-degree} is the number of edges going out of it.
+\end{definition}
+
+\begin{definition}
+A vertex with in-degree $0$ (nothing comes into it) is a {\bf source}. A vertex with out-degree $0$ is a {\bf sink} (from the fluid analogy).
+\end{definition}
+
+{\em Can a vertex be both a sink and a source?} Yes: an isolated vertex has in- and out-degree $0$.
+
+{\em Can a directed graph have no sinks and no sources?} Yes: a big cycle, with each node pointing to the next and the last pointing back to the first.
+
+\begin{definition}
+A {\bf path} in a directed graph is a sequence of vertices in which each consecutive pair is joined by an edge, with all edges pointing in the same direction (e.g.\ from left to right along the path).
+\end{definition}
+
+Consequently reachability is not symmetric: there can be a path from $u$ to $v$ and a path back, a path one way but none back, or vice versa. In the lecture's example graph, $G$ is a source, so it can reach every vertex eventually but nothing can reach it; $H$ is a sink, so every vertex can eventually reach $H$ but $H$ reaches nothing.
+
+\subsection{Modifying DFS for Directed Graphs}
+
+Everything so far carries over, except that we explore only the {\em outgoing} neighbors.
+
+\begin{itemize}
+	\item With an adjacency list, the algorithm does not change at all: $A$'s list may contain $B$ while $B$'s list contains no $A$. We list everything in the vertex's adjacency list and recurse.
+	\item With a higher-level API, replace \texttt{v.neighbors} by \texttt{v.outNeighbors}.
+\end{itemize}
+
+That is, explore from $v$ by marking $v$ discovered, and then for every outgoing neighbor not yet discovered, explore it. Time ran out before the worked directed example (the instructor drew the graph during a break).
+
+\section{Worked Example: DFS on a Graph}
+
+\subsection{Setup: Adjacency Data Without Drawing the Graph}
+
+A search can be carried out purely from the adjacency list: start at a vertex, ask ``who are its neighbors?'', and tick them off as they are processed, never looking at a picture of the graph. The in-class exercise had us translate between the two representations (drawing $\leftrightarrow$ adjacency table).
+
+The example graph has 11 vertices in two connected components.
+
+\begin{center}
+\begin{tabular}{c|l}
+Vertex & Neighbors \\ \hline
+$A$ & $B, C, D, F, G, H$ \\
+$B$ & $A, E$ \\
+$C$ & $A, D, E, G$ \\
+$D$ & $A, C, F, H$ \\
+$E$ & $B, C$ \\
+$F$ & $A, D$ \\
+$G$ & $A, C, H$ \\
+$H$ & $A, D, G$ \\
+$I$ & $J, K$ \\
+$J$ & $I, K$ \\
+$K$ & $I, J$ \\
+\end{tabular}
+\end{center}
+
+Vertex $A$ is central, adjacent to everything in its component except $E$. Vertices $I, J, K$ form a separate triangle. Neighbors are processed in alphabetical order.
+
+\subsection{The Search Tree}
+
+\begin{definition}
+The {\bf search tree} of a DFS is the tree formed by the recursive calls: whenever DFS successfully calls itself from $u$ to a new vertex $v$, $u$ is the parent of $v$ in the tree.
+\end{definition}
+
+\begin{itemize}
+	\item The tree can be kept implicitly (in the call stack) or explicitly, by recording parents and children.
+	\item The search tree is {\bf not} a property of the graph; it is a record of one specific search. Starting from $B$ instead of $A$ gives a different tree, and so does starting from $A$ but breaking ties in a different order.
+\end{itemize}
+
+While searching we keep a table (pre and post numbers) and draw the tree simultaneously. Bookkeeping for edges is up to you: put a tick on each edge in the drawing once it has been recorded in the table, or track the edge tuples in the table itself.
+
+\subsection{Trace of the First Search (from $A$)}
+
+Every vertex gets a {\bf pre} number when it is first visited and a {\bf post} number when it is finished, just before we backtrack to its parent. Execution of a vertex's call is interrupted when it calls a child, and resumes when that child finishes.
+
+\begin{center}
+\begin{tabular}{c|c|c|l}
+Vertex & Pre & Post & Notes \\ \hline
+$A$ & 1 & 16 & root of the first tree; first neighbor visited is $B$ \\
+$B$ & 2 & 15 & child of $A$; $A$ is parent \\
+$E$ & 3 & 14 & child of $B$; $B$ is parent \\
+$C$ & 4 & 13 & child of $E$; $CA$ is a back edge \\
+$D$ & 5 & 12 & child of $C$; $DA$ is a back edge \\
+$F$ & 6 & 7 & child of $D$; $FA$ is a back edge; dead end \\
+$H$ & 8 & 11 & child of $D$; $HA$ is a back edge \\
+$G$ & 9 & 10 & child of $H$; $GA$, $GC$ are back edges \\
+\end{tabular}
+\end{center}
+
+The steps in order:
+\begin{enumerate}
+	\item $A$ has neighbors $B, C, D, F, G, H$ (not $E$). Visit $B$ (pre 2), so $B$ is a child of $A$.
+	\item $B$'s neighbors are $A$ and $E$. $A$ is the parent (already visited), so visit $E$ (pre 3).
+	\item $E$'s neighbors are $B$ (parent, skip) and $C$. Visit $C$ (pre 4).
+	\item $C$'s neighbors are $A, D, E, G$. $CE$ is the parent edge. $CA$ is a back edge. Visit $D$ (pre 5).
+	\item $D$'s neighbors are $A, C, F, H$. $DA$ is a back edge, $DC$ is the parent edge. Visit $F$ (pre 6).
+	\item $F$'s neighbors are $A$ (back edge) and $D$ (parent). $F$ is a dead end: nowhere new to go. Give $F$ its post number 7 and backtrack to $D$.
+	\item Back in $D$, the next unvisited neighbor is $H$ (pre 8). Note $F$ and $H$ are both children of $D$.
+	\item $H$'s neighbors are $A$ (back edge), $D$ (parent), and $G$. Visit $G$ (pre 9).
+	\item $G$'s neighbors are $A$ (back edge), $C$ (back edge), and $H$ (parent). Nothing new: $G$ is done (post 10).
+	\item Backtrack to $H$, which is done (post 11). Backtrack to $D$ (not $F$, which is already finished): $D$ is done (post 12). We could keep explicit backtrack pointers, but the tree already shows them.
+	\item $C$ resumes, having called $D$. $CG$ is a back edge seen from the other end (see below). $C$ is done (post 13); then $E$ (14), $B$ (15).
+	\item $A$ checks its remaining neighbors $C, D, F, G, H$; all are already visited and all those edges were already traced. $A$ is done (post 16).
+\end{enumerate}
+
+\subsection{Back Edges}
+
+\begin{definition}
+Relative to a search tree, a {\bf back edge} is a non-tree edge that connects a vertex to an already-visited ancestor.
+\end{definition}
+
+A back edge cannot be a tree edge: otherwise there would be two different paths between its endpoints (the tree path and the edge itself), and the result would not be a tree.
+
+Every back edge is found first from the endpoint with the {\em higher} pre number, going to the lower one. It is seen again later from the other end: e.g.\ $CG$ is seen when $C$ resumes, but $G$ has the larger pre number and was already visited, so the edge was already recorded (as $GC$). If you record pre/post numbers, this lets you recognize edges you have already found.
+
+\subsection{Second Component: $I, J, K$}
+
+The outer loop that makes sure everyone is found goes through all vertices $A, B, C, \dots$ and calls DFS from any vertex that is not yet visited. Its execution was interrupted while the search from $A$ ran, and it resumes afterwards: $B$ through $H$ are already visited and are skipped, but $I$ is new, so we start a new search there. Each such search begins a new tree, so the result is a search {\em forest}, one tree per connected component.
+
+\begin{center}
+\begin{tabular}{c|c|c}
+Vertex & Pre & Post \\ \hline
+$I$ & 17 & 22 \\
+$J$ & 18 & 21 \\
+$K$ & 19 & 20 \\
+\end{tabular}
+\end{center}
+
+$I$ visits $J$ (its parent is $I$); $J$ visits $K$; $K$'s neighbors are $I$ (a back edge) and $J$ (parent). $K$ finishes (20), then $J$ (21). Back at $I$, the neighbor $K$ is already visited: this is the same back edge $KI$ seen from the other end. $I$ finishes (22).
+
+\section{Sanity Checks on Pre and Post Numbers}
+
+{\em What is a good sanity check now that we have finished?}
+
+\begin{itemize}
+	\item Every vertex's pre and post numbers have opposite parity (e.g.\ $A$: 1 and 16, $F$: 6 and 7).
+	\item Each vertex receives one pre and one post number, so the largest post number is $2|V|$. Here $|V| = 8 + 3 = 11$ and the last post number is $22 = 2\cdot 11$. The first component ends at $16 = 2\cdot 8$.
+	\item For a single tree, the numbers used are $\text{post(root)} - \text{pre(root)} + 1 = 2\cdot(\text{number of vertices})$. For $\{I,J,K\}$: $22 - 17 + 1 = 6 = 2\cdot 3$.
+	\item {\bf Left-hand rule:} trace around the outline of the drawn tree keeping it on your left; you meet the numbers $1, 2, 3, \dots$ in order, each vertex once going down (pre) and once coming back up (post).
+\end{itemize}
+
+\section{Quiz 1 Review}
+
+\subsection{The Marbles Problem}
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Heavy Marble}
+
+{\bf Input:} A set $S$ of $3^n$ marbles, exactly one of which is heavier than the rest, and a balance scale that compares two piles of marbles and reports which is heavier (or that they are equal).
+
+{\bf Goal:} Return the heavy marble, using the scale as few times as possible ($n$ times suffices).
+}}
+
+The idea: split into three equal piles, weigh two of them against each other. If one is heavier, recurse on it; if they balance, recurse on the leftover pile. Weighing any two piles works. This generalizes to sizes that are not powers of three by splitting as evenly as possible (the weighed piles then have equal size, or differ by one; compare the two equal-sized ones).
+
+\begin{algorithm}[H]
+\caption*{{\sc FindMarble($S$)}}
+\begin{algorithmic}[1]
+\INPUT A set $S$ of $3^n$ marbles, exactly one heavier than the others.
+\OUTPUT The heavy marble.
+
+\If {$n = 0$}
+  \Return the only element of $S$
+\Else
+  \State split $S$ into $S_1, S_2, S_3$, each of size $3^{n-1}$
+  \State $\text{result} \gets$ {\sc Compare}($S_1$, $S_2$) \hfill (one use of the scale; returns the heavier pile, or none if balanced)
+  \If {result $\neq$ none}
+    \Return {\sc FindMarble}(result)
+  \Else
+    \Return {\sc FindMarble}($S_3$)
+  \EndIf
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+{\bf Using the scale once.} The result of the comparison must be stored. Writing ``if $S_1$ heavier than $S_2$ \ldots\ else if $S_2$ heavier than $S_1$ \ldots'' calls the comparison twice, and comparing $S_1$ with $S_2$ and then $S_1$ with $S_3$ uses the scale too many times. (Solutions with a redundant second compare were penalized; the instructor would revisit those if the penalty seemed excessive.)
+
+\begin{theorem}
+For every $n \geq 0$, given $3^n$ marbles with one heavier, {\sc FindMarble} returns the heavy marble using the scale at most $n$ times.
+\end{theorem}
+
+We induct on $n$, not on the number of marbles. (Inducting on the number of marbles also works, but then the scale is used $\log$ of the number of marbles times; the algorithm is logarithmic in the number of marbles.) The number of scale uses is really the number of recursive calls, i.e.\ the running time of the algorithm, which is what matters.
+
+\begin{proof}
+{\bf Base Case:} $n = 0$. There is only one marble, so it is the heavy one; {\sc FindMarble} returns it using the scale $0$ times.
+
+{\bf Inductive Hypothesis:} Assume the theorem holds for all $n \le k$.
+
+{\bf Inductive Step:} Suppose we have $3^{k+1}$ marbles. Line 4 splits them into $S_1, S_2, S_3$ of $3^k$ marbles each, and line 5 compares $S_1$ and $S_2$ with one use of the scale.
+\begin{itemize}
+	\item If $S_1$ or $S_2$ is heavier, the heavy marble is in that pile (line 7).
+	\item Otherwise the piles balance, so the heavy marble is in the leftover pile $S_3$ (line 9).
+\end{itemize}
+Either way, we now have a pile of $3^k$ marbles containing the heavy marble, and by the inductive hypothesis the recursive call returns it using at most $k$ uses of the scale. So the result is correct, and the total is at most $1 + k = k+1$ uses. \end{proof}
+
+The proof can equally be split into three cases (the heavy marble is in $S_1$, $S_2$, or $S_3$). The inductive hypothesis may also be stated as ``the theorem holds if there are $3^n$ marbles, for $n \le k$'' with $k$ a fixed value; this is not wrong. The preferred form treats $n$ as the arbitrary induction variable and $k$ as a value already proved: if we can get to $k$, we can get to $k+1$. Note that a well written proof states at each step what we expect and then what we do to get it, and tracks both correctness and the number of uses of the scale.
+
+\subsection{Best Buy/Sell Dates (Divide and Conquer)}
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Best Profit}
+
+{\bf Input:} An array $P$ of prices, one per day.
+
+{\bf Goal:} Return the best profit $P[j] - P[i]$ over pairs of days $i \le j$ (buy on day $i$, sell on day $j$).
+}}
+
+{\bf Step 1: what information do we need?} Beyond the answer to the original problem, what extra information does the parent need? Divide the array into a left and a right half. The best pair of dates is either
+\begin{itemize}
+	\item both in the left half,
+	\item both in the right half, or
+	\item buy in the left half and sell in the right half (never the reverse: we cannot buy in the future and sell in the past).
+\end{itemize}
+The best of the left and right answers is therefore not enough. In the crossing case the best buy date is the {\em minimum} of the left half and the best sell date is the {\em maximum} of the right half. So each call must return a summary containing
+\begin{itemize}
+	\item {\bf best}: the best profit within the range,
+	\item {\bf min}: the minimum price in the range,
+	\item {\bf max}: the maximum price in the range.
+\end{itemize}
+Finding this trick comes down to practice (and to decomposing the answer: the answer is two circled dates in the array, both in one half or one in each). In an interview you either get the jump or you don't.
+
+{\bf Step 2: bookkeeping.} This part is mechanical. Ask how you would compute only the min, only the max, only a sum, or the count of primes in an array recursively: a single element is its own min and max, and two halves are combined by taking the min of the two mins and the max of the two maxes. Being comfortable with this (also for sums and averages) gets the bookkeeping right.
+
+\begin{algorithm}[H]
+\caption*{{\sc BestProfit($P$, lo, hi)}}
+\begin{algorithmic}[1]
+\INPUT An array $P$ of prices and a range lo..hi.
+\OUTPUT A summary with fields best, min, max for the range.
+
+\If {lo $=$ hi}
+  \Return summary with $\text{best} = 0$, $\text{min} = \text{max} = P[\text{lo}]$
+\EndIf
+\State mid $\gets \lfloor (\text{lo}+\text{hi})/2 \rfloor$
+\State $S_1 \gets$ {\sc BestProfit}($P$, lo, mid); \ $S_2 \gets$ {\sc BestProfit}($P$, mid$+1$, hi)
+\State $\text{summary.min} \gets \min(S_1.\text{min}, S_2.\text{min})$
+\State $\text{summary.max} \gets \max(S_1.\text{max}, S_2.\text{max})$
+\State $\text{crossProfit} \gets S_2.\text{max} - S_1.\text{min}$
+\State $\text{summary.best} \gets \max(S_1.\text{best}, S_2.\text{best}, \text{crossProfit})$
+\State \Return summary
+\end{algorithmic}
+\end{algorithm}
+
+A given call only needs $S_1.\text{min}$ and $S_2.\text{max}$ to compute its own best profit; it does not need the min of the right half or the max of the left half. But its parent needs the min and max of the {\em entire} range (not caring where they occur), so every call must still compute and return both min and max from both sides.
+
+\end{document}

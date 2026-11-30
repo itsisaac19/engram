@@ -1,0 +1,267 @@
+% This is the LaTeX template file for homework for CSC549, Advanced Algorithm Design and Analysis.  When preparing homework solutions for this class, please use this template.
+%
+% This LaTeX template was created by the UC Berkeley EECS dept.
+%
+%
+
+\documentclass[twoside]{article}
+\setlength{\oddsidemargin}{0.25 in}
+\setlength{\evensidemargin}{-0.25 in}
+\setlength{\topmargin}{-0.6 in}
+\setlength{\textwidth}{6.5 in}
+\setlength{\textheight}{8.5 in}
+\setlength{\headsep}{0.75 in}
+\setlength{\parindent}{0 in}
+\setlength{\parskip}{0.1 in}
+
+%
+% add packages if you need them here:
+%
+
+\usepackage{amsmath,amsfonts,graphicx}
+\usepackage{algorithm,caption}
+\usepackage[noend]{algpseudocode}
+%
+% the following macro is used to generate the header.
+%
+\newcommand{\homework}{
+   \pagestyle{myheadings}
+   \thispagestyle{plain}
+   \newpage
+   \setcounter{page}{1}
+   \noindent
+   \begin{center}
+   \framebox{
+      \vbox{\vspace{2mm}
+    \hbox to 6.28in { {\bf CSC 349-01: Design and Analysis of Algorithms
+        \hfill Fall 2026} }
+       \vspace{4mm}
+       \hbox to 6.28in { {\Large \hfill Dynamic Programming:  November 5th, 2026 \hfill} }
+       \vspace{2mm}
+       \hbox to 6.28in { {\it Instructor: Rodrigo Canaan \hfill Scribe: Isaac Tsai} }
+      \vspace{2mm}}
+   }
+   \end{center}
+}
+
+
+% use these for theorems, lemmas, proofs, etc.
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newenvironment{proof}{{\bf Proof:}}{\hfill\rule{2mm}{2mm}}
+
+% **** you may define additional macros here:
+\algnewcommand\algorithmicinput{\textbf{Input:}}
+\algnewcommand\INPUT{\item[\algorithmicinput]}
+
+\algnewcommand\algorithmicoutput{\textbf{Output:}}
+\algnewcommand\OUTPUT{\item[\algorithmicoutput]}
+
+\begin{document}
+\homework
+
+\section{Announcements}
+
+\begin{itemize}
+\item The dynamic programming slides on Canvas are currently one monolithic file; the instructor will split them up in the next few days.
+\item Quizzes were returned at the end of class. The instructor went over some of the questions; further questions can be taken to office hours.
+\item A student asked about dynamic programming on graphs (e.g., ``no two adjacent vertices''). Mostly tree-based problems exist; the instructor may add one to the exercise sheet as an extra.
+\end{itemize}
+
+\section{Why Naive Recursive Fibonacci Is Slow}
+
+\subsection{Recursive Factorial vs.\ Fibonacci}
+
+Compare the two recursive programs (no negative-input checking is done in either).
+
+\begin{itemize}
+\item {\sc Fact}($n$): base case $n=1$ returns $1$; otherwise returns $n\cdot${\sc Fact}($n-1$). One recursive call and one multiplication per call.
+\item {\sc Fib}($n$): base cases {\sc Fib}$(0)=1$ and {\sc Fib}$(1)=1$ (this lecture's convention); otherwise returns {\sc Fib}($n-1$)$+${\sc Fib}($n-2$). Two recursive calls and one addition per call. (Both base cases could be merged as ``if $n\le 1$ return 1''.)
+\end{itemize}
+
+{\em What could go wrong with the Fibonacci version?}
+
+The running time satisfies
+\[
+T(n) = T(n-1) + T(n-2) + 1,\qquad T(0)=T(1)=1,
+\]
+which is essentially the Fibonacci recurrence itself, and Fibonacci numbers grow very fast.
+
+\begin{claim}
+$F(n) \ge 2^{n/2}$ (informally; not a fully rigorous treatment).
+\end{claim}
+\begin{proof}
+Since $F(i+2) = F(i+1)+F(i) \ge 2F(i)$, the value at least doubles every two steps, giving $F(n)\ge 2^{n/2}$.
+\end{proof}
+
+Hence the naive algorithm takes exponential time.
+
+\subsection{Why: Recomputation}
+
+Tracing {\sc Fib}(7): it calls {\sc Fib}(6) and {\sc Fib}(5); {\sc Fib}(6) calls {\sc Fib}(5) and {\sc Fib}(4), and so on. The same subtrees are recomputed many times: the subtree for {\sc Fib}(5) appears both under {\sc Fib}(7) and under {\sc Fib}(6), and the early terms are recomputed most of all.
+
+\subsection{How Bad Is Exponential?}
+
+Exponential running time is typically the worst case one meets in practice; there are complexity classes above it, but they rarely arise naturally. Using Moore's law (compute doubles every few years) as an analogy: if the largest $n$ for which we can reasonably compute {\sc Fib}($n$) this way today is $N_{2026}$, then after the next doubling of computing power we can only reach $N_{2026}+1$. Each doubling of hardware buys just one more Fibonacci number. (One can try this experiment in Python: double $n$ until it becomes slow, find the largest $n$ finishing in about a minute.)
+
+\section{Fixing It: Storing Intermediate Results}
+
+\subsection{Iterative Fibonacci}
+
+Store the smaller results in an array $A$ with $A[0]=A[1]=1$ and fill it in a loop for $i=2,\dots,n$ with $A[i]=A[i-1]+A[i-2]$. This is $O(n)$ time (one addition per iteration) and $O(n)$ storage. Storage can be reduced to $O(1)$ by keeping only the last two values and updating them each iteration.
+
+\subsection{Smart Recursion (Memoization)}
+
+Recursion itself is not the problem; \emph{not storing intermediate results} is. Recursion makes this easy to forget because each call seems to have its own context where only the return value matters. Fix: use external storage (a global array $A$, or pass it as a parameter).
+
+\begin{algorithm}[H]
+\caption*{{\sc SmartRecursiveFib($n$, $A$)}}
+\begin{algorithmic}[1]
+\INPUT Integer $n\ge 0$; array $A$ initialized with $A[0]=A[1]=1$ and everything else empty (None).
+\OUTPUT The $n$th Fibonacci number.
+\If {$A[n]$ is not None}
+\Return $A[n]$
+\Else
+\State $A[n] \gets$ {\sc SmartRecursiveFib}($n-1$, $A$) $+$ {\sc SmartRecursiveFib}($n-2$, $A$)
+\Return $A[n]$
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+Storing the solutions of subproblems so they can be reused later is called {\bf memoization} (not a typo of ``memorization'').
+
+\section{Dynamic Programming}
+
+\subsection{Idea}
+
+Dynamic programming (DP) can be thought of as divide and conquer plus memoization. A DP algorithm identifies a collection of subproblems and solves them one at a time, smallest first, using answers to small subproblems to build larger ones. To solve {\sc Fib}($n$) we solve {\sc Fib}(1) through {\sc Fib}($n$), storing each result. Most often DP is a loop filling an array from smallest to biggest, where each new entry is a function of earlier ones. If space matters, one can sometimes keep only a subset of the table (e.g., the last two entries).
+
+\subsection{Comparison with Divide and Conquer}
+
+\begin{center}
+\begin{tabular}{|p{2.9in}|p{3.1in}|}
+\hline
+{\bf Divide and conquer} & {\bf Dynamic programming} \\ \hline
+Combines solutions to subproblems & Combines solutions to subproblems \\ \hline
+Subproblems are independent (e.g., merge sort sorts the two halves without communicating until the merge) & Subproblems are not independent: {\sc Fib}(6) is a subproblem of {\sc Fib}(7) \\ \hline
+Typically splits the input in half & Typically solves subproblems one by one, growing by one element \\ \hline
+No table & Solutions stored in a table for reuse \\ \hline
+\end{tabular}
+\end{center}
+
+\subsection{What Is a Subproblem?}
+
+A {\bf subproblem} is another \emph{instance} of the same problem (an instance being a particular input configuration) whose input is smaller in some sense than the one we are working on. E.g., computing the Fibonacci number of a smaller index.
+
+\section{The Coin Row Problem}
+
+\subsection{Problem Statement}
+
+\noindent\fbox{
+\parbox{\textwidth}{
+{\bf Coin Row}
+
+    {\bf Input:} A sequence $V=[v_1,v_2,\dots,v_n]$ of positive values (coin values need not come from a specific set), laid out in a row.
+
+    {\bf Goal:} Find a subset of the coins of maximum total value such that no two chosen coins are adjacent in the row.
+}
+}
+
+A {\em candidate solution} is any subset with no two adjacent coins (like circling numbers in the list with no two circled in a row). Candidates need not be ``every other coin'': for $[1,10,1]$, taking just the $10$ beats taking the two $1$'s.
+
+Class exercise: for the example list on the board, the best value found was $25$. A second example gave $87$ (coins $30$, $40$, $17$). Advice: always try a small example by hand first; if you cannot do it, ask about the problem before discussing algorithms.
+
+\subsection{Greedy Does Not Work}
+
+No simple local rule works (e.g., ``take the best of the next two coins and skip the other''). For $[1,5,6]$ the best so far is $7=1+6$, but with more coins appended (say a large coin after the $6$), the best solution may be $8$ and \emph{not} use the $6$ at all. Decisions must be revisited; it is not enough to commit to ``$7$ plus the best of the rest''.
+
+\subsection{Checking vs.\ Finding (Seed for P vs.\ NP)}
+
+A solution consists of a subset. Two separate tasks:
+\begin{itemize}
+\item {\bf Checking} that it is valid (no neighbors) and computing its value: one scan of the sorted subset, $O(n)$.
+\item {\bf Finding} the best one. By brute force: enumerate all subsets of the $n$ coins (each is a binary mask over the coins, so $2^n$ subsets), check each for validity and sum its value. The cost is $\Omega(2^n)$ since each subset takes some work. With DP, we will see this becomes $O(n)$.
+\end{itemize}
+
+Checking is not always this cheap to pair with finding. Example: painting a graph with 7 colors so that adjacent vertices differ is easy to \emph{check} (look at every edge, $O(m)$), but no one knows how to \emph{find} such a coloring in less than exponential time. This gap between easy checking and hard finding is at the core of the P versus NP question, which we will reach later in the course.
+
+\subsection{Developing the Recurrence}
+
+Consider the first $i$ coins; any candidate solution either includes coin $i$ or does not. Define
+\[
+A[i] = \text{the best value using any subset of the first } i \text{ coins (valid, no adjacent coins).}
+\]
+Suppose an oracle tells us $A[i-1]=150$, $A[i-2]=130$, and $v_i=17$. Then the optimal solution either
+\begin{itemize}
+\item {\bf does not use coin $i$}: value is $A[i-1]=150$; or
+\item {\bf uses coin $i$}: then coin $i-1$ cannot be used, so the rest is the best on the first $i-2$ coins: $v_i + A[i-2] = 17+130 = 147$.
+\end{itemize}
+So the answer is $\max(150,147)=150$. Note $A[i-3]\le A[i-2]$ always (any solution on fewer coins is also available on more coins), so $A$ is non-decreasing and only the last two entries matter. In general:
+\[
+A[0]=0,\quad A[1]=v_1,\quad A[i]=\max\bigl(A[i-1],\; v_i + A[i-2]\bigr)\ \ (2\le i\le n).
+\]
+The answer is $A[n]$.
+
+\subsection{Algorithm}
+
+\begin{algorithm}[H]
+\caption*{{\sc CoinRow($V$)}}
+\begin{algorithmic}[1]
+\INPUT A sequence $V=[v_1,\dots,v_n]$ of positive values.
+\OUTPUT The maximum total value of a subset of $V$ with no two adjacent coins.
+\State $A[0] \gets 0$
+\State $A[1] \gets v_1$
+\For {$i = 2$ to $n$}
+\State $A[i] \gets \max(A[i-1],\; v_i + A[i-2])$
+\EndFor
+\Return $A[n]$
+\end{algorithmic}
+\end{algorithm}
+
+This runs in $O(n)$ time. It resembles Fibonacci, except that instead of accumulating both previous values we \emph{select} between two options. The dummy coin at index $0$ is one reason to prefer one-based indexing.
+
+\subsection{Worked Example}
+
+For $V=[5,17,10,8,40,12,30]$:
+
+\begin{center}
+\begin{tabular}{|c|c|c|c|c|c|c|c|c|}
+\hline
+$i$ & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 \\ \hline
+$v_i$ & -- & 5 & 17 & 10 & 8 & 40 & 12 & 30 \\ \hline
+$A[i]$ & 0 & 5 & 17 & 17 & 25 & 57 & 57 & 87 \\ \hline
+\end{tabular}
+\end{center}
+
+E.g., $A[3]=\max(17,10+5)=17$, $A[4]=\max(17,8+17)=25$, $A[5]=\max(25,40+17)=57$, $A[7]=\max(57,30+57)=87$.
+
+\subsection{Alternative Formulation}
+
+Instead define $B[i]$ as the best value of a solution that \emph{ends with} (uses) coin $i$. Then
+\[
+B[i] = v_i + \max\bigl(B[i-2],\,B[i-3]\bigr),
+\]
+and the answer is $\max(B[n],B[n-1])$. This works for positive coins because the best solution uses coin $n$ or coin $n-1$: otherwise its last coin is at most $n-2$, and coin $n$ would still be compatible, so adding it (it is positive) would be better. It is never worth skipping three coins in a row. If coins could be negative, the first formulation does not change (a negative coin is simply never taken), but the $B$ formulation would require scanning the whole list for the best predecessor, costing $O(n^2)$. Both arrays can be maintained in parallel if useful.
+
+\subsection{General Pattern}
+
+For problems of the form ``find the best subset of the input subject to some restriction'': build an array whose first few entries are obvious, and fill it using one of these formulations. The key decision is {\em should I use this element or not?} If I use the last element I gain its value but give up the solutions that use the previous element, while keeping everything up to $n-2$. Ask: if I do, where in the array is the rest of my solution; if I don't, where is it?
+
+\subsection{Reconstructing the Chosen Coins}
+
+The algorithm above only returns the value (``trust me, the answer is 87''). An optimization problem has three formulations: (1) {\bf decision}: is there a conflict-free subset worth at least $87$? (2) {\bf value}: what is the value of the best subset? (3) {\bf solution}: give the actual selection. Unless stated otherwise, we ask only for the value.
+
+Here the selection can be recovered by walking backwards through $A$ without extra storage, at $O(n)$ extra time:
+\begin{itemize}
+\item If $A[i] \ne A[i-1]$, coin $i$ must be used; move to $i-2$.
+\item If $A[i] = A[i-1]$, a tie (or coin $i$ unused); assume it is unused and move to $i-1$. Any optimal solution suffices, so ties may be broken arbitrarily (enumerating \emph{all} optimal solutions could be exponential).
+\end{itemize}
+In the example: $87\neq 57$ so use $30$; $A[5]=57\ne A[4]=25$ so use $40$; $A[3]=17=A[2]$ so skip; $A[2]=17\ne A[1]=5$ so use $17$; done. The selection is $\{17,40,30\}$.
+
+For most problems in this course, a solution can be reconstructed with at most $O(n)$ extra time and space (sometimes with pointers or an extra structure recording the decisions). {\em If we only need the value, do we need the whole array?} No: as in Fibonacci, keep just the last two values; the trade-off is that without the table we lose the record of decisions needed for reconstruction.
+
+\end{document}

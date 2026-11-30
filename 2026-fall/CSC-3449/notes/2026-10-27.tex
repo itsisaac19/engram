@@ -1,0 +1,227 @@
+% This is the LaTeX template file for homework for CSC549, Advanced Algorithm Design and Analysis.  When preparing homework solutions for this class, please use this template.
+%
+% This LaTeX template was created by the UC Berkeley EECS dept.
+%
+%
+
+\documentclass[twoside]{article}
+\setlength{\oddsidemargin}{0.25 in}
+\setlength{\evensidemargin}{-0.25 in}
+\setlength{\topmargin}{-0.6 in}
+\setlength{\textwidth}{6.5 in}
+\setlength{\textheight}{8.5 in}
+\setlength{\headsep}{0.75 in}
+\setlength{\parindent}{0 in}
+\setlength{\parskip}{0.1 in}
+
+%
+% add packages if you need them here:
+%
+
+\usepackage{amsmath,amsfonts,graphicx}
+\usepackage{algorithm,caption}
+\usepackage[noend]{algpseudocode}
+%
+% the following macro is used to generate the header.
+%
+\newcommand{\homework}{
+   \pagestyle{myheadings}
+   \thispagestyle{plain}
+   \newpage
+   \setcounter{page}{1}
+   \noindent
+   \begin{center}
+   \framebox{
+      \vbox{\vspace{2mm}
+    \hbox to 6.28in { {\bf CSC 349-01: Design and Analysis of Algorithms
+        \hfill Fall 2026} }
+       \vspace{4mm}
+       \hbox to 6.28in { {\Large \hfill Shortest Paths and Minimum Spanning Trees: October 27th, 2026 \hfill} }
+       \vspace{2mm}
+       \hbox to 6.28in { {\it Instructor: Rodrigo Canaan \hfill Scribe: Isaac Tsai} }
+      \vspace{2mm}}
+   }
+   \end{center}
+}
+
+
+% use these for theorems, lemmas, proofs, etc.
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newenvironment{proof}{{\bf Proof:}}{\hfill\rule{2mm}{2mm}}
+
+% **** you may define additional macros here:
+\algnewcommand\algorithmicinput{\textbf{Input:}}
+\algnewcommand\INPUT{\item[\algorithmicinput]}
+
+\algnewcommand\algorithmicoutput{\textbf{Output:}}
+\algnewcommand\OUTPUT{\item[\algorithmicoutput]}
+
+\begin{document}
+\homework
+
+\section{Announcements}
+
+\begin{itemize}
+\item Quiz 2 graded exams were handed back at the end of class.
+\item Try to run {\sc Prim} by hand on the graph from the in-class worksheet, starting from vertex $A$.
+\item {\sc Kruskal}'s algorithm will be covered on Thursday. Students may look ahead and try it with pencil if they like.
+\item Attendance question: name an actor, director, or composer whose involvement alone would make you see a movie.
+\end{itemize}
+
+\section{Running Dijkstra's Algorithm by Hand}
+
+\subsection{Organizing the Work}
+When asked to run an algorithm on paper, the work must show that the steps of the algorithm were followed, not just that the answer was read off the graph (shortest paths from $A$ in a small graph can often be found at a glance). Part of the exercise is choosing a good way to organize the work.
+
+{\em When struggling with a pen-and-paper question, is the problem that I don't understand how the algorithm works, or that I don't know how to show it on paper?} As with divide and conquer (where being unable to solve a small instance usually means the problem is not understood), the difficulty may be the workflow rather than the algorithm. The way we run a small instance on paper need not match the implementation: for example, there is no need to draw a min-heap; a table is a better abstraction.
+
+\subsection{The Table Workflow}
+Make a table with one row per iteration ($0,1,2,\dots$, adding rows as needed) and one column per vertex ($A,B,C,\dots$) holding the current distance estimate, plus a column for the vertex expanded in that iteration.
+
+\begin{itemize}
+\item {\bf Iteration 0:} the source $A$ has distance $0$ and every other vertex has distance $\infty$.
+\item {\bf Each iteration:}
+  \begin{enumerate}
+  \item Pick the unsettled vertex with the smallest estimate (the smallest number in the row that is not already ticked). Mark it as {\em settled} (e.g.\ circle it); its distance is final from then on.
+  \item Relax its outgoing edges: the new estimate for a neighbor $v$ is $\min\big(d[v],\ d[u] + w(u,v)\big)$. Note that we add the cost of the settled vertex $u$ plus the edge weight, not the edge weight alone.
+  \item Copy all other entries down unchanged. Marking settled entries (e.g.\ with a tick) reminds us not to worry about them again.
+  \item Whenever an estimate improves, update the parent pointer of that vertex.
+  \end{enumerate}
+\end{itemize}
+
+\subsection{Example}
+On the example graph, starting from $A$, relaxing the edges out of $A$ gave $d[B]=10$, $d[E]=3$, $d[F]=8$.
+\begin{itemize}
+\item Settle $E$ (cost $3$). Its only outgoing edge goes to $B$ with weight $2$, so $d[B] = 3+2 = 5$ (not $2$).
+\item Settle $B$ (cost $5$). Its only outgoing edge goes to $F$ with weight $2$, so $d[F] = 5+2 = 7$.
+\item Settle $F$ (cost $7$). Its two outgoing edges reach two new vertices: $d[C] = 7+4 = 11$ and $d[I] = 7+5 = 12$.
+\item Settle $C$ ($11$, the smallest unsettled value), and continue until all vertices are settled.
+\end{itemize}
+Variations (e.g.\ a graph where the shortest route to a vertex is less obvious) are worth building when studying. Other layouts, such as not repeating settled entries in later rows, are equally fine as long as the work is clear.
+
+\subsection{Interpreting Parent Pointers}
+\begin{itemize}
+\item A parent pointer is {\em not} an edge of the graph. It records the parent of a vertex in the spanning tree being built, which is rooted at $A$ and contains a cheapest path from $A$ to every other vertex.
+\item The pointer for $v$ says: in the shortest path from $A$ to $v$, the last edge is $(\text{parent}(v), v)$. For example, the pointer $B \to E$ means the last edge on the cheapest path to $B$ is $EB$.
+\item Pointers are provisional until their vertex is settled; they may be overwritten when a cheaper path is found.
+\item To recover a path, follow parent pointers from the target up to the root and reverse the result.
+\item Pointers must be drawn from {\bf child to parent}. Then each vertex has exactly one pointer and the shortest path to it is unambiguous. If drawn parent to child, a vertex with several children would have several arrows, and a single arrow no longer identifies one shortest path.
+\end{itemize}
+
+\section{Minimum Spanning Trees}
+
+\subsection{Contrast with Shortest Paths}
+\begin{center}
+\begin{tabular}{l|l|l}
+ & Shortest paths (Dijkstra) & Minimum spanning tree \\ \hline
+Edge weight & distance / cost to cross & cost to {\em maintain} the edge \\
+Privileged vertex & yes: the source (``capital'') & none \\
+Minimizes & cost of the path from the source to each vertex & total weight $\sum_{e\in T} w(e)$ \\
+Output & spanning tree rooted at the source & spanning tree (rootable anywhere)
+\end{tabular}
+\end{center}
+
+\noindent\fbox{
+\parbox{\textwidth}{
+{\bf Minimum Spanning Tree (MST)}
+
+    {\bf Input:} A connected, undirected graph $G=(V,E)$ with edge weights $w$.
+
+    {\bf Goal:} Return a set of edges $T\subseteq E$ that connects all vertices and minimizes $\sum_{e\in T} w(e)$.
+}
+}
+
+Analogy: given a network of roads where each road costs money to maintain (e.g.\ soldiers needed to guard it), remove all redundancy and keep the cheapest set of roads that still keeps everything connected. Applications include transportation and computer networks. (In real life we may want some redundancy, but a tree has none.) We assume $G$ is connected; otherwise we find an MST of each component, giving a forest.
+
+Both problems output a spanning tree, but with different goals. A spanning tree can be rooted at any vertex, yet an MST is not trying to minimize cost with respect to any one vertex.
+
+\subsection{Example: Rio versus Manhattan}
+The subway in Rio has almost no redundancy: it is essentially a spanning tree, built to keep the city connected cheaply, not a shortest-path tree from any particular station. A direct line through the hills to a neighboring beach would be a great edge in a shortest-path tree from the instructor's old neighborhood, but it was too costly to build, and it is a bad edge for an MST. In contrast, Manhattan's subway is grid-like with lots of redundancy, giving short travel times between many pairs.
+
+\subsection{Relation to Dijkstra}
+{\sc Prim}'s algorithm looks almost identical to Dijkstra in code, and both are greedy and produce a spanning tree. The only difference: Dijkstra's relaxation uses $d[u] + w(u,v)$ (cost so far plus the edge), while Prim uses only $w(u,v)$. In shortest paths, a heavy edge that makes many vertices cheap to reach can be good; in an MST only the global connection cost matters. (So a buggy Dijkstra may accidentally be Prim.)
+
+\subsection{The Cut Property}
+This is the key fact behind both {\sc Prim} and {\sc Kruskal}; correctness of both follows almost immediately once the relevant cut is identified (to be done next class).
+
+\begin{definition}
+A {\em cut} is a partition of the vertices into two sets (painted red and blue). A set of edges $X$ {\em respects} the cut if no edge of $X$ goes between red and blue.
+\end{definition}
+
+Notes on the definition:
+\begin{itemize}
+\item $X$ need not be connected or contiguous, and the cut is not unique: any painting such that no edge of $X$ crosses it works.
+\item The natural choice is to paint the vertices touched by $X$ red and everything else blue, but this is not required.
+\item Red--red and blue--blue edges may exist in the graph; they may well belong to some MST.
+\end{itemize}
+
+\begin{claim}[Cut Property]
+Let $G$ be a connected weighted graph, $X$ a set of edges contained in some MST of $G$, and $(R,B)$ a cut that $X$ respects. If $e=(u,v)$ is a lightest edge of $G$ going between $R$ and $B$, then $X\cup\{e\}$ is also contained in some MST of $G$ (i.e.\ $e$ is safe to add).
+\end{claim}
+
+\begin{proof}
+Let $T$ be an MST containing $X$. If $e\in T$ we are done, so suppose $e\notin T$, with $u\in R$ and $v\in B$. Since $T$ is a spanning tree there is a path in $T$ from $u$ to $v$. Because $u$ and $v$ are on different sides of the cut, some edge $(x,y)$ on this path crosses the cut. Since $X$ respects the cut, $(x,y)\notin X$; also $(x,y)\ne e$. Because $e$ is a lightest edge crossing the cut, $w(e)\le w(x,y)$.
+
+Let $T' = (T\setminus\{(x,y)\})\cup\{e\}$. It is still connected (removing $(x,y)$ splits $T$ into two components, which $e$ rejoins), it has the same number of edges, and
+$w(T') = w(T) - w(x,y) + w(e) \le w(T)$.
+So $T'$ is also an MST, and it contains $X\cup\{e\}$.
+\end{proof}
+
+Why the hypothesis that $X$ respects the cut matters: if a tree edge already crossed the cut, the sides would be connected without a new edge, and the replacement argument would not apply. Respecting the cut guarantees that the only way to connect red to blue is to add a new edge, so we may as well add the lightest one.
+
+\subsection{A Meta-Algorithm for MSTs}
+\begin{enumerate}
+\item Start with a set of edges $X=\emptyset$.
+\item Find a suitable cut, i.e.\ one that $X$ respects.
+\item Add the lightest edge crossing the cut to $X$.
+\item Repeat from step 2 until $X$ has $n-1$ edges.
+\end{enumerate}
+This is a ``meta'' algorithm because it does not say how to choose the cut. Prim and Kruskal differ in that choice.
+
+\subsection{Prim's Algorithm}
+{\em Idea:} grow a single tree from an arbitrary start vertex; the cut is ``vertices in the tree'' (red) versus all others (blue).
+
+\begin{algorithm}[H]
+\caption*{{\sc Prim($G$)}}\label{alg:prim}
+\begin{algorithmic}[1]
+
+\INPUT A connected weighted graph $G=(V,E,w)$.
+
+\OUTPUT A set of edges $T$ forming an MST of $G$.
+
+\State $S \gets \{r\}$ for an arbitrary vertex $r$ \hfill (paint $r$ red)
+\State $T \gets \emptyset$
+\While {$|S| < |V|$}
+  \State Let $L$ be the edges $(u,v)$ with $u\in S$, $v\in V\setminus S$ \hfill (red to blue)
+  \State $(u,v) \gets$ the lightest edge in $L$
+  \State $T \gets T\cup\{(u,v)\}$
+  \State $S \gets S\cup\{v\}$ \hfill (paint $v$ red)
+\EndWhile
+\Return $T$
+
+\end{algorithmic}
+\end{algorithm}
+
+{\bf Correctness sketch.} Red versus blue is a cut that the tree edges respect: a tree edge never goes red to blue, since otherwise its blue endpoint would already have been painted red. By the cut property, the lightest red--blue edge is safe to add.
+
+{\bf How to run it on paper:} pick an arbitrary vertex (e.g.\ $A$), paint it red, then repeatedly find the cheapest edge from a red vertex to a non-red vertex, add it to the tree, and paint its other endpoint red.
+
+\subsection{Prim Example}
+On a small example graph starting at $A$: the edges out of $A$ were considered and the lightest (weight $1$) was added; then among all edges leaving the red set (e.g.\ weights $7$, $3$, $8$) the lightest ($3$) was added; and so on, picking the lightest red--blue edge each time.
+
+Observations:
+\begin{itemize}
+\item The process is global: every red vertex is a candidate to grow from at once, so the tree may grow along one branch, then go back and grow another. It does not follow a single path.
+\item As red vertices are added, some candidate edges become red--red and are no longer valid (e.g.\ an edge of weight $8$ that previously went red to blue). Such an edge would create a cycle.
+\item Implementation choice, as in Dijkstra: find the lightest crossing edge by scanning all candidates, or keep a min-heap of available edges, adding a vertex's edges when it is painted. This is why the implementation resembles Dijkstra.
+\end{itemize}
+
+\subsection{Preview: Kruskal's Algorithm}
+{\sc Kruskal} starts with each vertex as its own one-node tree (a forest of $n$ trees) and repeatedly takes the cheapest edge in the entire graph joining two distinct trees, merging them until one tree remains. The cut is one chosen component versus everything else. Prim grows a tree from one origin; Kruskal grows trees everywhere at once. (Covered Thursday.)
+
+\end{document}

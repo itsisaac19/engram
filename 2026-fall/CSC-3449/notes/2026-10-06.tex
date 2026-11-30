@@ -1,0 +1,339 @@
+% This is the LaTeX template file for homework for CSC549, Advanced Algorithm Design and Analysis.  When preparing homework solutions for this class, please use this template.
+%
+% This LaTeX template was created by the UC Berkeley EECS dept.
+%
+%
+
+\documentclass[twoside]{article}
+\setlength{\oddsidemargin}{0.25 in}
+\setlength{\evensidemargin}{-0.25 in}
+\setlength{\topmargin}{-0.6 in}
+\setlength{\textwidth}{6.5 in}
+\setlength{\textheight}{8.5 in}
+\setlength{\headsep}{0.75 in}
+\setlength{\parindent}{0 in}
+\setlength{\parskip}{0.1 in}
+
+%
+% add packages if you need them here:
+%
+
+\usepackage{amsmath,amsfonts,graphicx}
+\usepackage{algorithm,caption}
+\usepackage[noend]{algpseudocode}
+%
+% the following macro is used to generate the header.
+%
+\newcommand{\homework}{
+   \pagestyle{myheadings}
+   \thispagestyle{plain}
+   \newpage
+   \setcounter{page}{1}
+   \noindent
+   \begin{center}
+   \framebox{
+      \vbox{\vspace{2mm}
+    \hbox to 6.28in { {\bf CSC 349-01: Design and Analysis of Algorithms
+        \hfill Fall 2026} }
+       \vspace{4mm}
+       \hbox to 6.28in { {\Large \hfill Strong Components and Graph Modeling:  October 6th, 2026 \hfill} }
+       \vspace{2mm}
+       \hbox to 6.28in { {\it Instructor: Rodrigo Canaan \hfill Scribe: Isaac Tsai} }
+      \vspace{2mm}}
+   }
+   \end{center}
+}
+
+
+% use these for theorems, lemmas, proofs, etc.
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newenvironment{proof}{{\bf Proof:}}{\hfill\rule{2mm}{2mm}}
+
+% **** you may define additional macros here:
+\algnewcommand\algorithmicinput{\textbf{Input:}}
+\algnewcommand\INPUT{\item[\algorithmicinput]}
+
+\algnewcommand\algorithmicoutput{\textbf{Output:}}
+\algnewcommand\OUTPUT{\item[\algorithmicoutput]}
+
+\begin{document}
+\homework
+
+\section{Announcements}
+
+\begin{itemize}
+  \item Homework worksheets were collected before the break (hand in yours if you haven't); grades will be posted on Canvas.
+  \item A Canvas assignment will be posted: implement the strong-components algorithm from today in code. The work is conceptual; the implementation is about 12--15 lines (two DFS passes plus a little bookkeeping).
+  \item {\bf Thursday:} a short introduction to breadth-first search, then time for questions.
+  \item {\bf Next Tuesday (October 13): quiz.} Questions about BFS tend to be easier than those about DFS. If there is a lot of confusion, alternatives may be considered, but the plan is to keep the date.
+  \item Dijkstra's algorithm will be presented on undirected graphs for simplicity; most of it carries over to directed graphs.
+\end{itemize}
+
+\section{Review: Reachability, Cycles, and DAGs}
+
+In a directed graph, $u$ and $v$ are in the same {\em strongly connected component} if each is reachable from the other. A path from $v$ to $u$ does not imply a path from $u$ to $v$, and testing all pairs of vertices would be far too expensive, so the goal is a {\bf linear-time} algorithm.
+
+Strong components are tied to cycles. A {\em DAG} (directed acyclic graph) is a directed graph with no cycles. It preserves the acyclicity of an undirected tree, but not its other properties (e.g.\ a DAG may have several different paths between two vertices).
+
+\subsection{Sources and Sinks}
+
+\begin{definition}
+A {\em source} is a vertex with no incoming edges; a {\em sink} is a vertex with no outgoing edges.
+\end{definition}
+
+Think of edges as the flow of a fluid: a source pours fluid out and nothing comes in, while a sink only receives. A vertex with no edges at all is both; a vertex with at least one edge is at most one of the two.
+
+\begin{lemma}\label{lem:source_sink}
+Every DAG has at least one source and at least one sink.
+\end{lemma}
+
+\begin{proof}
+Start at an arbitrary vertex $v_1$. If it is not a sink, follow an outgoing edge to some $v_2$. The vertex $v_2$ cannot have an edge back to $v_1$, since that would form a cycle. If $v_2$ is not a sink, follow an edge to $v_3$; $v_3$ cannot have an edge to $v_1$ or $v_2$, and so on. Every vertex on the chain is distinct, because a repeat would close a cycle. The graph is finite ($n$ vertices), so the chain must end, and it can only end at a sink. For sources, repeat the argument following edges backwards.
+\end{proof}
+
+{\bf Edge reversal.} Flipping the orientation of every edge turns sources into sinks and vice versa. So running a procedure that finds sources on the flipped graph finds sinks of the original, and the reverse.
+
+\subsection{Topological Sort}
+
+DAGs model dependencies: an edge $u\to v$ means $v$ depends on $u$ (skill trees, crafting trees, course prerequisites). In a scheduling problem a cycle would mean activities that eventually depend on each other, which is infeasible; so any set of activities whose prerequisites can be satisfied corresponds to a DAG.
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Topological Sort}
+
+{\bf Input:} A DAG $G=(V,E)$.
+
+{\bf Goal:} Order the vertices so that every edge goes from an earlier vertex to a later one (all dependencies are respected).
+}}
+
+A topological sort is {\bf not unique}: unless the graph is one long line, it branches. For example, with chains $x_1\to x_2\to x_3$ and $y_1\to y_2\to y_3$ one may list all the $x$'s then all the $y$'s, or interleave them in any order that keeps each chain in order.
+
+\subsection{Topological Sort via DFS}
+
+{\em How can DFS give us a topological sort?}
+
+Consider a chain $v_1\to v_2\to\dots\to v_k$.
+\begin{itemize}
+  \item Starting DFS at $v_1$: pre-numbers are $1,2,\dots,k$ and post-numbers are $k+1,\dots,2k$, so pre-numbers increase and post-numbers decrease along the chain, i.e.\ both are ``in order''.
+  \item Starting at $v_3$ first: $v_3,\dots,v_k$ get pre-numbers $1,\dots,k-2$ and post-numbers $k-1,\dots,2k-4$ (in reverse). Then we must restart, say at $v_1$. Now the pre-numbers are no longer in order, but the post-numbers still are.
+\end{itemize}
+In every case $v_1$ gets the {\bf largest post-number}: either we start at $v_1$ and it finishes last, or we start downstream, exhaust that part, and any later restart (including $v_1$) gets a larger number. The same holds for general DAGs.
+
+\begin{claim}
+Run DFS with restarts (pick any unvisited vertex, run DFS from it, repeat until all vertices are visited), recording post-numbers. Listing the vertices in {\bf decreasing post-number} gives a topological sort of a DAG.
+\end{claim}
+
+Much of what was said about DFS so far also works for BFS (which topologically sorts too); BFS goes ``level by level'' while DFS goes deep into a branch before restarting. We return to BFS on Thursday.
+
+\section{Condensation and the Component DAG}
+
+Let $G$ be any directed graph. Edges are of two kinds:
+\begin{itemize}
+  \item {\em internal} edges, inside a strong component;
+  \item {\em external} edges, going from one component to another.
+\end{itemize}
+Several external edges between the same pair of components do the same job as far as components are concerned. If we contract every component to a single vertex, keeping only the distinct external edges, we obtain the {\em condensation} $G'$ of $G$.
+
+\begin{theorem}\label{thm:condensation}
+The condensation of a directed graph is a DAG.
+\end{theorem}
+
+\begin{proof}
+Suppose $G'$ had a cycle. Then the components on that cycle would be mutually reachable in $G$, so they would together form a single larger strong component, contradicting that they were separate components.
+\end{proof}
+
+{\em Is it luck that the example's condensation is a DAG?} No: a single external edge between two components (e.g.\ $D\to E$) never merges them; one would need edges in both directions. Any cycle in the condensation would merge all components on it.
+
+Thus every directed graph has two scales: at the {\bf micro} scale we see all the tangles of cycles; at the {\bf macro} scale we see meta-nodes (the components) joined by a DAG. Since the condensation can be topologically sorted, no external edge goes ``uphill'' (leftward in the sort); an edge either stays inside a component or goes downhill. Once you take an external edge out of a component you can never return to it.
+
+\subsection{An Example}
+The lecture's example graph had five strong components $A,B,C,D,E$ (vertices were named $A_1,A_2,\dots$ after their component). The condensation had $A\to B$, $A\to C$, and edges into sinks $D$ and $E$; $A$ is the unique source.
+
+\section{Finding Strong Components}
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Strongly Connected Components}
+
+{\bf Input:} A directed graph $G=(V,E)$.
+
+{\bf Goal:} Partition $V$ into its strong components (maximal sets of mutually reachable vertices), in time $O(|V|+|E|)$.
+}}
+
+\subsection{Idea: Peeling Off Sink Components}
+
+If we run DFS from a vertex in a {\em sink} component of the condensation, it visits exactly that component (it cannot leave). Remove it; now some other component becomes a sink, and a DFS from any vertex in it finds exactly that component, and so on. So if we had an oracle returning a vertex that lies in a sink component, we would be done.
+
+But we cannot recognise a sink component directly: checking whether an edge leaves the component requires already knowing the components. We need a way to identify such a vertex {\em without} knowing the components.
+
+\subsection{The Key Lemma}
+
+For a fixed DFS trace (the numbers are a property of the trace, not of the graph), define for each component $C$
+\[ f(C) = \max\{\mathrm{post}(v) : v\in C\}. \]
+For instance, if the search starts at $A_1$ then $f(A)$ is the post-number of $A_1$; if it starts at $A_2$ it is that of $A_2$.
+
+\begin{lemma}\label{lem:f}
+Let $X\to Y$ be an external edge, i.e.\ $X$ and $Y$ are different components with an edge from some vertex of $X$ to some vertex of $Y$. Then, for any DFS (any tie-breaking and any restart order), $f(X) > f(Y)$.
+\end{lemma}
+
+\begin{proof}
+Consider the first vertex of $X\cup Y$ reached by the search.
+\begin{itemize}
+  \item {\bf It lies in $Y$.} Since no path leads from $Y$ back to $X$, the search finishes all of $Y$ without reaching $X$. It must later restart, and when it eventually discovers $X$ it receives larger post-numbers. So $f(X)>f(Y)$.
+  \item {\bf It lies in $X$,} say at vertex $v$. Everything reachable from $v$ (including all of $Y$) belongs to the DFS subtree of $v$: these vertices are discovered while $v$ is still open, since DFS lists $v$'s neighbours and recurses on the unvisited ones, and $v$ only gets its post-number after everything reachable has been exhausted. So $\mathrm{post}(v)$ exceeds every post-number in $Y$, and $f(X)\ge \mathrm{post}(v) > f(Y)$.
+\end{itemize}
+\end{proof}
+
+Note this does {\em not} say every vertex of $X$ has a higher post-number than every vertex of $Y$; only the maximum of $X$ beats the maximum of $Y$.
+
+\begin{corollary}\label{cor:source}
+The vertex with the highest post-number in any DFS (with restarts) lies in a source component of $G'$.
+\end{corollary}
+
+\begin{proof}
+If its component had an incoming external edge from $W$, Lemma~\ref{lem:f} would give $f(W)$ larger, contradicting that it holds the maximum post-number.
+\end{proof}
+
+Hence the component maxima $f(\cdot)$ act as representatives that topologically sort the DAG $G'$.
+
+\subsection{From Sources to Sinks: Reverse the Edges}
+
+We have an oracle for a vertex in a {\em source} component (one DFS), but we want a {\em sink}. Flip all edges to form $G^R$. Internal edges stay inside the same components, so the strong components of $G^R$ are the same as those of $G$; external edges are reversed, so sources of $G'$ become sinks of $(G^R)'$. Therefore:
+\begin{itemize}
+  \item DFS on $G$ finds the vertex with the highest post-number, which lies in a source component $A$ of $G'$;
+  \item in $G^R$, $A$ is a sink, so DFS from that vertex in $G^R$ finds exactly $A$.
+\end{itemize}
+Repeat after removing $A$: the highest remaining post-number lies in a source of what is left of $G'$.
+
+\subsection{Kosaraju's Algorithm}
+
+Two passes (Wikipedia calls them {\em visit} and {\em assign}):
+\begin{enumerate}
+  \item {\bf Visit:} run DFS on $G$ with the usual out-adjacency, starting from vertices in any order, recording post-numbers.
+  \item {\bf Assign:} flip all edges. Then run DFS on $G^R$, starting each new search from the unvisited vertex with the highest post-number from pass 1. Everything found in one search is one strong component.
+\end{enumerate}
+
+{\bf Implementation detail:} do not sort vertices by post-number (sorting is more than linear). Instead, push each vertex onto a stack the moment it receives its post-number; the top of the stack is then the highest post-number.
+
+\begin{algorithm}[H]
+\caption*{{\sc StrongComponents($G$)}}\label{alg:scc}
+\begin{algorithmic}[1]
+
+\INPUT A directed graph $G=(V,E)$.
+
+\OUTPUT A label $\mathrm{comp}[v]$ for each vertex, equal for exactly the vertices in the same strong component.
+
+\State $S\gets$ empty stack; mark all vertices unvisited
+\For {each vertex $v\in V$}
+  \If {$v$ is unvisited}
+    \State {\sc Visit}($G$, $v$)
+  \EndIf
+\EndFor
+\State $G^R\gets$ $G$ with every edge reversed; mark all vertices unvisited
+\While {$S$ is not empty}
+  \State $v\gets S.\text{pop}()$
+  \If {$v$ is unvisited}
+    \State run DFS on $G^R$ from $v$, setting $\mathrm{comp}[u]\gets v$ for every vertex $u$ it discovers
+  \EndIf
+\EndWhile
+\Return $\mathrm{comp}$
+
+\end{algorithmic}
+\end{algorithm}
+
+where {\sc Visit}($G$, $v$) marks $v$ visited, calls {\sc Visit} on each unvisited out-neighbour, and then pushes $v$ onto $S$ (this is the post-visit). Both passes are DFS, so the total running time is $O(|V|+|E|)$.
+
+\subsection{Worked Example}
+
+Take two components $A=\{A_1,A_2,A_3\}$ (a cycle) and $B=\{B_4,B_5,B_6\}$ (a cycle) with an edge $A_1\to B_4$. If the first DFS starts in $B$, all of $B$ is finished and then the search restarts in $A$, so every $B$ vertex has a lower post-number than every $A$ vertex. If it starts at $A_1$ and goes into $A_2$ first, it finds $A_3$, backtracks, and only then goes into $B$; then $A$'s other vertices finish before $B$'s, yet $A_1$ still has the largest post-number overall. All the lemma requires is that {\em some} vertex of $A$ beats every vertex of $B$.
+
+In pass 2 on $G^R$, we start from the top of the stack, a vertex of $A$ (a sink in $G^R$), and find exactly $A$. Those vertices are visited, so the next unvisited vertex on the stack is a source of what remains: for the five-component example it is $C$ (the only source among the non-$A$ components), whose DFS in $G^R$ finds only $C$ since $A$ is already visited. Next the top is $B$ or $D$ (say $B$); in $G^R$ it can only reach already-visited vertices and its own component, giving $B$, and similarly for $D$ and $E$. Each restart yields one component.
+
+\section{Worksheet: Reconstructing a DFS Tree from Pre- and Post-Orders}
+
+We were given the vertices in pre-order and post-order (as separate orderings) and asked to rebuild the DFS tree of the example.
+\begin{align*}
+\text{pre-order: } & A,B,D,E,H,L,M,I,F,C,G,J,K,N\\
+\text{post-order: } & D,L,M,H,I,E,F,B,J,N,K,G,C,A
+\end{align*}
+
+{\bf Procedure.} Read vertices in pre-order, keeping a stack of ``open'' vertices.
+\begin{enumerate}
+  \item Each vertex in pre-order is a child of the vertex on top of the stack (the one currently open); push it.
+  \item Before pushing, look at the next vertex in post-order. If the top of the stack is that vertex, it is finished: it has no further children, so pop it, and keep popping while the top equals the next post-order vertex.
+  \item Otherwise the next vertex is still inside the subtree of the top of the stack.
+\end{enumerate}
+For example: $A,B,D$ are pushed, since the first in post-order is $D$; $D$ has no children, so we pop back to $B$ (not yet closed). Then $E,H,L$ form a chain until $L$, which is next in post-order; $M$ is next in pre-order and is a child of $H$; then $H$ closes, and $I$ is a child of $E$, etc.
+
+The resulting tree has root $A$ with children $B$ and $C$; $B$ has children $D,E,F$; $E$ has children $H,I$; $H$ has children $L,M$; $C$ has child $G$; $G$ has children $J,K$; $K$ has child $N$.
+
+{\bf Left-hand rule check.} Draw the tree with children left to right in the order visited. Trace around the tree with your left hand: the order in which you pass to the left of each node is the pre-order, and the order in which you pass to its right is the post-order. This only works if the drawing keeps the children in visit order; redrawing the same tree with children permuted still gives the same edge set but breaks the check.
+
+{\bf Caveats.} Pre- and post-orders determine only the {\em tree edges}. The original graph could be directed or undirected and could have any number of non-tree edges (for instance an edge $A$--$D$ would be invisible if the search happened to reach $D$ via $B$).
+
+\section{Worksheet Question: Pouring Containers (Graphs Built On the Fly)}
+
+The problem has three containers of capacities 4, 7 and 10 liters, with an initial configuration (the 4 and 7 liter containers full), and asks whether some sequence of pourings leaves exactly 2 liters in the 4-liter container. The advice is to ignore specifics and read it generally: containers with capacities, a start configuration, a pour operation, and a target configuration.
+
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Pouring Reachability}
+
+{\bf Input:} Capacities $(4,7,10)$, an initial configuration $(4,7,0)$, and a target (exactly 2 liters in the first container).
+
+{\bf Goal:} Decide whether some sequence of pourings reaches a configuration satisfying the target.
+}}
+
+\subsection{Modelling as a Graph}
+\begin{itemize}
+  \item {\bf Vertices:} configurations $(x,y,z)$ of how much each container holds. Formally
+  \[ V=\{(x,y,z) : x+y+z=11,\ 0\le x\le 4,\ 0\le y\le 7,\ 0\le z\le 10\}. \]
+  This set-based definition is immediately testable: e.g.\ $(5,5,2)$ is not a vertex (five exceeds capacity 4, and anyway the total must stay 11). Some tuples may be unreachable from the start, but that is fine, and defining only the reachable set would require already solving the problem. (Either version is accepted; the set of all valid tuples is preferred.)
+  \item {\bf Edges:} legal pouring operations. A pour from container $i$ to $j$ is illegal if $i$ is empty or $j$ is full; otherwise $\min(x_i,\ \mathrm{cap}_j-x_j)$ liters move. This is a 2--3 line helper function.
+  \item {\bf Directed?} Yes. Some pours are reversible but not all: e.g.\ from $(3,4,4)$ pouring the 4-liter container into the 7-liter gives $(0,7,4)$, but from there no pour returns to $(3,4,4)$.
+  \item {\bf Problem:} is there a {\em path} from the start vertex to any vertex with first coordinate 2?
+  \item {\bf Algorithm:} DFS (or BFS, which is even better: it returns the {\em shortest} sequence of pourings), keeping track of visited vertices.
+\end{itemize}
+
+\subsection{Implicit Graphs}
+Here the graph is not given as an adjacency list or matrix. It is built during the search: listing the neighbours of a vertex means calling the helper to enumerate all legal pourings. Visited configurations should be stored in a hash set. This situation is typical of most interesting AI problems: there are rules for manipulating a state, and the graph is discovered as you go.
+\begin{itemize}
+  \item {\bf Chess game tree:} vertices are positions, edges are legal moves. It is far too large to store, so one builds a small sliver of it, searches as deep as time allows, and settles for an approximation (``looks good as deep as I could search''), unless near the endgame.
+  \item {\bf Web crawling:} pages are vertices and hyperlinks are edges; the crawler's {\em output} is the graph, not its input. The Wikipedia game is similar, though Wikipedia is small enough to cache.
+\end{itemize}
+
+\section{Worksheet Questions 2 and 3: Bipartite Graphs}
+
+\begin{definition}
+A graph is {\em bipartite} if its vertices can be partitioned into two sets $V_1,V_2$ (so $V_1\cup V_2=V$ and $V_1\cap V_2=\emptyset$) such that there is no edge between two vertices of the same set.
+\end{definition}
+
+Equivalently: paint $V_1$ red and $V_2$ blue; can we color the vertices with two colors so that no two neighbours share a color? (Graph coloring with the fewest colors is hard in general, but with two colors it is exactly the bipartiteness question.)
+
+{\em Careful:} a map of separate islands is the opposite situation (all edges lie {\em within} parts, none across).
+
+{\bf Examples.} A checkerboard where pieces move only between vertically/horizontally adjacent squares (or by a knight's move) is bipartite, since every move switches between white and black squares. In practice, recommendation systems are the key application: users and items form two types, and relations (bought, rated, listened to) only go between a user and an item. The basics of recommendation algorithms on Amazon or Spotify can be viewed as operating on a bipartite graph.
+
+\begin{theorem}
+An undirected graph $G$ is bipartite if and only if it contains no cycle of odd length.
+\end{theorem}
+
+\subsection{Algorithm from the Theorem}
+Question 2 asks how to decide, using only pre- and post-numbers, whether a back edge closes an odd-length cycle; this can be done in $O(1)$ with simple arithmetic, so no cycle needs to be traced. Question 3 proves the theorem, giving the algorithm:
+\begin{enumerate}
+  \item Run DFS and view the spanning tree as the trace; implicitly 2-color it by alternating colors level by level.
+  \item Tree edges never break the coloring, since they always join different levels (blue to red or red to blue).
+  \item Only back edges can break it. When processing a vertex, any already-visited neighbour that is not its parent gives a back edge; check in $O(1)$ whether it closes an even or odd cycle.
+  \item If all back edges close even cycles, $G$ is bipartite; otherwise it is not.
+\end{enumerate}
+
+\subsection{Proof Ideas}
+An ``if and only if'' must be proved in both directions (on a quiz you may be asked for one or both).
+\begin{itemize}
+  \item {\bf Bipartite $\Rightarrow$ no odd cycle.} In a connected undirected graph the bipartition is unique once a single vertex's color is fixed, since all its neighbours are forced, then their neighbours, etc. Along a cycle the colors must alternate. If a cycle starts and ends at the same color, the closing edge would join two same-colored vertices, which is impossible; so a cycle can only exist if it has even length.
+  \item {\bf No odd cycle $\Rightarrow$ bipartite.} Color by running DFS and alternating colors; tree edges never violate the coloring by construction, and every back edge closes an even cycle, so it joins different colors. Hence the coloring is a valid bipartition.
+\end{itemize}
+
+\end{document}

@@ -1,0 +1,182 @@
+% This is the LaTeX template file for homework for CSC549, Advanced Algorithm Design and Analysis.  When preparing homework solutions for this class, please use this template.
+%
+% This LaTeX template was created by the UC Berkeley EECS dept.
+%
+%
+
+\documentclass[twoside]{article}
+\setlength{\oddsidemargin}{0.25 in}
+\setlength{\evensidemargin}{-0.25 in}
+\setlength{\topmargin}{-0.6 in}
+\setlength{\textwidth}{6.5 in}
+\setlength{\textheight}{8.5 in}
+\setlength{\headsep}{0.75 in}
+\setlength{\parindent}{0 in}
+\setlength{\parskip}{0.1 in}
+
+%
+% add packages if you need them here:
+%
+
+\usepackage{amsmath,amsfonts,graphicx}
+\usepackage{algorithm,caption}
+\usepackage[noend]{algpseudocode}
+%
+% the following macro is used to generate the header.
+%
+\newcommand{\homework}{
+   \pagestyle{myheadings}
+   \thispagestyle{plain}
+   \newpage
+   \setcounter{page}{1}
+   \noindent
+   \begin{center}
+   \framebox{
+      \vbox{\vspace{2mm}
+    \hbox to 6.28in { {\bf CSC 349-01: Design and Analysis of Algorithms
+        \hfill Fall 2026} }
+       \vspace{4mm}
+       \hbox to 6.28in { {\Large \hfill Huffman Coding:  November 3rd, 2026 \hfill} }
+       \vspace{2mm}
+       \hbox to 6.28in { {\it Instructor: Rodrigo Canaan \hfill Scribe: Isaac Tsai} }
+      \vspace{2mm}}
+   }
+   \end{center}
+}
+
+
+% use these for theorems, lemmas, proofs, etc.
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newenvironment{proof}{{\bf Proof:}}{\hfill\rule{2mm}{2mm}}
+
+% **** you may define additional macros here:
+\algnewcommand\algorithmicinput{\textbf{Input:}}
+\algnewcommand\INPUT{\item[\algorithmicinput]}
+
+\algnewcommand\algorithmicoutput{\textbf{Output:}}
+\algnewcommand\OUTPUT{\item[\algorithmicoutput]}
+
+\begin{document}
+\homework
+
+\section{Announcements}
+\begin{itemize}
+\item The main PDF for the dynamic programming module is posted (slides are public). It will be split up, reorganized, and put on GitHub over the next few days.
+\item A homework sheet exercise is being added: write an algorithm that decodes a bit string using a code tree (see Section~\ref{sec:decode}). The statement will be made more precise in writing.
+\item {\bf Today's activity:} work on problems 12 and 13 of the homework sheet on paper (an iPad is fine today) and {\bf show your work to the instructor before leaving}. If you finish early, start on problem 10. The activity will be created on Canvas; hints are available.
+\end{itemize}
+
+\section{Recap: Greedy Algorithms}
+A greedy algorithm has a local metric that coincides with the global objective being optimized, and repeatedly makes the locally best choice.
+
+\begin{center}
+\begin{tabular}{l|l|p{2.4in}}
+Problem & Global objective & Greedy decision\\\hline
+Shortest paths (Dijkstra) & min-cost path to every $v$ & settle the unsettled $v$ with the cheapest path from the visited set, then expand its neighbors\\
+MST (Prim) & minimize total tree weight & cheapest edge extending the growing tree\\
+MST (Kruskal) & minimize total tree weight & cheapest edge anywhere that creates no cycle
+\end{tabular}
+\end{center}
+
+Huffman coding looks very different from these graph problems, but will again use a tree and a min-heap.
+
+\section{Huffman Coding}
+
+\subsection{Motivation}
+We send messages over an alphabet of symbols with known relative frequencies (estimated empirically from many messages). Example: alphabet $\{A,B,C,D\}$ with
+\[ f(A)=70,\quad f(B)=3,\quad f(C)=20,\quad f(D)=37 \]
+(total 130; these are counts, not percentages, so $A$ makes up $70/130$, more than half, of the letters).
+
+\begin{itemize}
+\item {\bf Fixed-width code:} 4 symbols need 2 bits each, so a message of $n$ letters uses $2n$ bits. This is wasteful if $A$ is over half the letters.
+\item Idea: frequent letters get {\em fewer} bits. We do not add new symbols (e.g.\ a ``17 $A$s'' marker) to the alphabet; we compress using only bits.
+\item No free lunch: if some letters get 1 bit, others must get more than 2 bits (otherwise codewords collide). Some messages get longer; we win only in expectation.
+\end{itemize}
+
+\subsection{Prefix-free codes}
+Distinct codewords are not enough. Take $A=0$, $B=1$, $C=11$, $D=001$. Encoding is easy, but decoding is ambiguous: ``001'' could be $D$ or $AAB$. It is also inefficient: $D$ costs 3 bits and is frequent, while $B$, which would recoup the savings, is rare.
+
+\begin{definition}
+A code is {\em prefix-free} if no codeword is a prefix of another codeword.
+\end{definition}
+
+Prefix-free codes are uniquely decodable (the simplest sufficient condition, though not the only one). We represent a code as a binary tree: left edge $=0$, right edge $=1$, and the codeword of a symbol is the path from the root to it.
+
+We require the tree to satisfy:
+\begin{enumerate}
+\item {\bf Symbols are leaves.} When decoding, reaching a symbol with nothing below it means we can stop and output it. If a symbol were an inner node, we could not decide whether to output or keep reading. This guarantees prefix-freeness.
+\item {\bf Full} (every node has 0 or 2 children). If an inner node has one child, we can contract it, shortening every codeword below it without lengthening any other. This property is about compression, not decodability.
+\end{enumerate}
+
+Example (code $C_1$): $A=0$, $D=10$, $B=110$, $C=111$. No codeword is a prefix of another (e.g.\ nothing else starts with $0$ or with $11$). In the class example, a 7-letter message costs 14 bits with the fixed code and 13 with $C_1$. $C_1$ saves bits when $A$ is frequent enough: each $A$ saves 1 bit, while each $B$ or $C$ costs 1 extra bit.
+
+The model treats letters as independent; it cannot exploit patterns such as a frequently repeated syllable. Other compression schemes capture patterns at coarser granularity.
+
+\subsection{Decoding}\label{sec:decode}
+Decoding walks the tree from the root, consuming one bit per edge; whenever a leaf is reached, it outputs that symbol and returns to the root. (Writing this as pseudocode is a homework exercise.)
+
+\subsection{The optimization problem}
+\noindent\fbox{\parbox{\textwidth}{
+{\bf Huffman Code}
+
+{\bf Input:} An alphabet $\Sigma$ and a frequency $f(c)$ for each $c\in\Sigma$.
+
+{\bf Goal:} Find a full binary tree $T$ whose leaves are exactly the symbols of $\Sigma$ minimizing $\displaystyle \mathrm{cost}(T)=\sum_{c\in\Sigma} f(c)\cdot \mathrm{depth}_T(c)$.
+}}
+
+The depth of a symbol is its codeword length; its frequency says how often we pay that cost. The expected message length is proportional to $\mathrm{cost}(T)$. For $C_1$:
+\[ 70\cdot1+37\cdot2+3\cdot3+20\cdot3 = 213. \]
+
+{\bf Equivalent view.} Instead of charging $f(c)\cdot\mathrm{depth}(c)$ at the leaf, charge $f(c)$ to every inner node on the path from $c$ to the root. Then $\mathrm{cost}(T)$ is the sum of the weights of all inner nodes, where an inner node's weight is the total frequency below it. For $C_1$ the inner nodes have weights $23$ ($B,C$), $60$ ($D$ and that node), and $130$ (root), and $23+60+130=213$. High-frequency symbols placed deep are costly because they are charged to many inner nodes.
+
+\subsection{Greedy choice}
+{\em Which symbols should be deepest?} The two with the lowest frequencies.
+
+\begin{claim}
+Some optimal tree has two lowest-frequency symbols as sibling leaves at maximum depth.
+\end{claim}
+\begin{proof}
+Let $T$ be optimal with maximum depth $H$, and let $x,y$ be sibling leaves at depth $H$ (they exist since $T$ is full). Suppose a symbol $z$ at depth $d<H$ has $f(z)<f(x)$. Swapping $x$ and $z$ changes the cost by $(H-d)(f(z)-f(x))<0$, contradicting optimality. So $x,y$ have the lowest frequencies. (Numeric check: swapping a frequency-20 leaf at depth $H$ with a frequency-10 leaf one level higher reduces the cost from 440 to 430.)
+\end{proof}
+
+This is the same replacement (exchange) argument used for earlier greedy algorithms. It also reduces the problem by one symbol: replace $x,y$ by a fake symbol with frequency $f(x)+f(y)$ whose children are $x,y$, and solve the smaller instance.
+
+\subsection{Algorithm}
+\begin{algorithm}[H]
+\caption*{{\sc Huffman($\Sigma$, $f$)}}
+\begin{algorithmic}[1]
+\INPUT Alphabet $\Sigma$ of $n$ symbols with frequencies $f$.
+\OUTPUT Root of an optimal prefix-free code tree.
+\State Build a min-heap $H$ of leaf nodes keyed by frequency
+\For{$i=1$ to $n-1$}
+\State $x \gets$ {\sc ExtractMin}($H$); $y \gets$ {\sc ExtractMin}($H$)
+\State Create node $z$ with children $x,y$ and $f(z)=f(x)+f(y)$
+\State {\sc Insert}($H$, $z$)
+\EndFor
+\State \Return {\sc ExtractMin}($H$)
+\end{algorithmic}
+\end{algorithm}
+
+On the example: merge $B,C$ into $(BC)$ with weight $23$; the two smallest are now $(BC)$ and $D$, giving $(D(BC))$ with weight $60$; finally merge with $A$, giving $(A(D(BC)))$ with weight $130$. Reading the parentheses gives the tree. Which child is left or right does not matter (mirroring any subtree gives an equivalent code).
+
+\subsection{Running time}
+\begin{itemize}
+\item Building the heap: $n$ insertions cost $O(n\log n)$, while {\sc Heapify} costs $O(n)$. Either is fine for the final bound.
+\item The loop runs $n-1$ times, each with two {\sc ExtractMin} and one {\sc Insert}, each $O(\log n)$.
+\item Total: $O(n\log n)$, assuming the frequencies are given. (Estimating them empirically costs time proportional to the size of the training corpus.)
+\end{itemize}
+
+{\bf Compression quality.} The more uneven the frequencies, the better the compression. A random message with uniform probabilities cannot be compressed efficiently; the more structure and repetition, the better.
+
+\section{In-class Discussion}
+\begin{itemize}
+\item {\em Do non-full trees still decode?} Yes: if all symbols are leaves, the code is prefix-free and decodes uniquely. But such a code is suboptimal, since an inner node with a single child can be contracted (e.g.\ if codeword $00$ exists with no $01$, it should just be $0$). Hence every inner node should have exactly two children. As a consequence, with 3 symbols some symbol always gets a 1-bit code, though in general the most frequent symbol need not get a 1-bit code.
+\item {\em Why not build top-down, giving the most frequent symbol the shortest code?} It fails in general: you do not know how short a code can be until the rest of the tree is built. Counterexample: $f(A)=\tfrac14+\epsilon$, $f(B)=\tfrac14-\epsilon$, and six other symbols with frequency $\tfrac18$ each. Bottom-up merging pairs the $\tfrac18$'s into $\tfrac14$ nodes and ends with $A$ and $B$ at the same depth; $A$ is not frequent enough to deserve a code shorter than everyone else's.
+\end{itemize}
+
+\end{document}

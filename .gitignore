@@ -1,0 +1,30 @@
+# Allowlist: this repo publishes ONLY lecture notes + the transcriber.
+# Everything else (assignments, transcripts, course resources, academics)
+# stays local. To publish something new, it must be un-ignored here.
+
+# Ignore everything at the top level...
+/*
+# ...except these
+!/.gitignore
+!/README.md
+!/transcriber/
+!/20*/
+# Terms before Fall 2026 stay local
+/2026-spring/
+
+# Inside each course, ignore everything except notes/ and the notes writer
+/20*/*/*
+!/20*/*/notes/
+!/20*/*/notes_writer.py
+
+# Never, even inside allowed folders
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+*.pem
+*.key
+*.zip
+*.backup-*

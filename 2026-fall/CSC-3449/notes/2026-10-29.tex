@@ -1,0 +1,204 @@
+% This is the LaTeX template file for homework for CSC549, Advanced Algorithm Design and Analysis.  When preparing homework solutions for this class, please use this template.
+%
+% This LaTeX template was created by the UC Berkeley EECS dept.
+%
+%
+
+\documentclass[twoside]{article}
+\setlength{\oddsidemargin}{0.25 in}
+\setlength{\evensidemargin}{-0.25 in}
+\setlength{\topmargin}{-0.6 in}
+\setlength{\textwidth}{6.5 in}
+\setlength{\textheight}{8.5 in}
+\setlength{\headsep}{0.75 in}
+\setlength{\parindent}{0 in}
+\setlength{\parskip}{0.1 in}
+
+%
+% add packages if you need them here:
+%
+
+\usepackage{amsmath,amsfonts,graphicx}
+\usepackage{algorithm,caption}
+\usepackage[noend]{algpseudocode}
+%
+% the following macro is used to generate the header.
+%
+\newcommand{\homework}{
+   \pagestyle{myheadings}
+   \thispagestyle{plain}
+   \newpage
+   \setcounter{page}{1}
+   \noindent
+   \begin{center}
+   \framebox{
+      \vbox{\vspace{2mm}
+    \hbox to 6.28in { {\bf CSC 349-01: Design and Analysis of Algorithms
+        \hfill Fall 2026} }
+       \vspace{4mm}
+       \hbox to 6.28in { {\Large \hfill Prim's Algorithm and Union-Find: October 29th, 2026 \hfill} }
+       \vspace{2mm}
+       \hbox to 6.28in { {\it Instructor: Rodrigo Canaan \hfill Scribe: Isaac Tsai} }
+      \vspace{2mm}}
+   }
+   \end{center}
+}
+
+
+% use these for theorems, lemmas, proofs, etc.
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{claim}[theorem]{Claim}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newenvironment{proof}{{\bf Proof:}}{\hfill\rule{2mm}{2mm}}
+
+% **** you may define additional macros here:
+\algnewcommand\algorithmicinput{\textbf{Input:}}
+\algnewcommand\INPUT{\item[\algorithmicinput]}
+
+\algnewcommand\algorithmicoutput{\textbf{Output:}}
+\algnewcommand\OUTPUT{\item[\algorithmicoutput]}
+
+\begin{document}
+\homework
+
+\section{Announcements}
+
+\begin{itemize}
+  \item {\bf Quiz 3} is scheduled for {\bf November 12th}. (The schedule entry labeled ``Sq4'' is being renamed ``Sq3''.) The instructor will create the assignment on the course site so that it shows up on your calendar.
+  \item Quiz 3 comes after we finish the content on greedy algorithms, so there will be at least one lecture of review beforehand.
+  \item The instructor will go over exercises from the greedy homework sheet in class.
+  \item The class is somewhat behind schedule. The remaining greedy topic is Huffman codes (probably about two lectures). After that we move to dynamic programming, which may take fewer lectures than the schedule allows.
+  \item Non-examinable: the analysis of union-find. At most, expect simple questions on what path compression does.
+\end{itemize}
+
+\section{Prim's Algorithm (Minimum Spanning Trees)}
+
+\subsection{Efficient implementation}
+Looping over all vertices to check whether each is already in the tree, and which edges leave the tree, becomes inefficient quickly. Instead, give every vertex a {\em cost to join the tree} and update these costs as vertices are added, i.e., {\em relax} the edges, as in Dijkstra's algorithm.
+
+Start from an arbitrary vertex $A$. Repeatedly:
+\begin{enumerate}
+  \item Pick the cheapest unsettled vertex (by scanning costs, or via a min-heap) and settle it, adding it to the tree.
+  \item Relax its outgoing edges: for each neighbor $v$, update the cost of $v$ to the edge weight if that is cheaper than its current cost.
+\end{enumerate}
+Example: settling $A$ gives the heap entries $(F,2), (K,4), (L,5),\dots$. The cheapest is $F$, so we settle $F$ and relax its edges; the next smallest cost (3) is again both the smallest unsettled cost and the heap minimum, and so on.
+
+\subsection{Relationship to Dijkstra's algorithm}
+Prim's algorithm is {\bf exactly Dijkstra's algorithm, except for what relaxing an edge means}.
+\begin{center}
+\begin{tabular}{|l|l|}
+\hline
+Dijkstra & cost to add $v$ via parent $u$ $= d(u) + w(u,v)$ \\
+\hline
+Prim & cost to add $v$ via parent $u$ $= w(u,v)$ \\
+\hline
+\end{tabular}
+\end{center}
+In Dijkstra's the partial tree stores, for each vertex in it, the cheapest cost from the root; adding a new vertex costs the edge weight plus its parent's distance. In Prim's we only use the edge weight. If you implement Dijkstra's and forget to add the cumulative path cost, you have accidentally implemented Prim's.
+
+\subsection{Pseudocode}
+\begin{algorithm}[H]
+\caption*{{\sc Prim($G$, $A$)} (heap version)}
+\begin{algorithmic}[1]
+\INPUT A connected weighted undirected graph $G=(V,E)$ and an arbitrary start vertex $A$.
+\OUTPUT A minimum spanning tree $T$ of $G$.
+
+\State $T \gets \emptyset$; insert $(A, 0)$ into the min-heap $H$
+\While {$H$ is not empty}
+  \State $(v, c) \gets$ {\sc ExtractMin}($H$)
+  \If {$v$ is already settled} \State \textbf{continue} \EndIf
+  \State settle $v$ and add its tree edge (with cost $c$) to $T$
+  \For {each edge $(v,u)$ with $u$ unsettled}
+    \State insert $(u, w(v,u))$ into $H$ \Comment{relax: no $d(v)$ added}
+  \EndFor
+\EndWhile
+\Return $T$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Complexity}
+There are two versions, with the same trade-off as in Dijkstra's.
+\begin{itemize}
+  \item {\bf Loop version:} $n$ iterations, each calling {\sc FindCheapestUnsettled}, itself a minimum search costing $O(n)$. Total $O(n^2)$.
+  \item {\bf Heap version:} about $m$ heap operations at $O(\log m)$ each, i.e., $O(m\log m) = O(m\log n)$. The exact analysis depends on whether we are lazy (insert duplicates and discard stale entries on extraction) or eager (decrease-key in the heap).
+\end{itemize}
+Which is better depends on density:
+\begin{itemize}
+  \item {\bf Dense graph} ($m \approx n^2$): prefer the $O(n^2)$ loop version over $O(n^2\log n)$.
+  \item {\bf Sparse graph} ($m \approx n$): the loop version still pays $n^2$ because it loops over all vertices, while the heap version is about $O(n\log n)$.
+\end{itemize}
+
+\section{Kruskal's Algorithm and the Union-Find Structure}
+
+\subsection{Why a new data structure}
+Kruskal's algorithm sorts the edges and examines each one, needing to check whether its two endpoints are in the same ``blob'' (connected component of the current forest), and to merge two blobs when an edge is safe to add. We start with $n$ blobs and perform $n-1$ merges.
+
+{\em Could we store each blob as a hash table?} Membership queries (``does this blob contain $u$?'') are fast, but merging two hash tables with $n$ total elements costs $O(n)$ on average and $O(n^2)$ in the unlucky case of many collisions. With $n-1$ merges this is too slow. We need a structure that supports fast merging.
+
+\subsection{Disjoint sets (union-find)}
+Technically, union-find is an abstract data type (ADT); the usual concrete implementation is a {\em union-find forest}. A disjoint-set structure supports:
+\begin{itemize}
+  \item {\sc Find}($x$): return the {\em representative} (root) of the set containing $x$.
+  \item {\sc Union}($x$, $y$): merge the sets containing $x$ and $y$.
+\end{itemize}
+Kruskal's test ``are $u$ and $v$ in the same blob?'' becomes {\sc Find}($u$) $=$ {\sc Find}($v$), and merging becomes {\sc Union}($u$, $v$).
+
+Each set is a tree in which every element stores a pointer to its parent; the root has a null parent. If $A,B,C,D,E,F$ are in one set with root $A$, then {\sc Find} on any of them returns $A$.
+
+\subsection{Find with path compression}
+The basic {\sc Find} follows parent pointers up to the root. {\em Path compression} additionally makes every node visited point directly at the root, so later queries are cheaper. The easiest way is recursion.
+
+\begin{algorithm}[H]
+\caption*{{\sc Find($x$)}}
+\begin{algorithmic}[1]
+\INPUT An element $x$.
+\OUTPUT The root of the tree containing $x$.
+\If {$\text{parent}[x]$ is null}
+  \Return $x$
+\EndIf
+\State $\text{root} \gets$ {\sc Find}($\text{parent}[x]$)
+\State $\text{parent}[x] \gets \text{root}$
+\Return root
+\end{algorithmic}
+\end{algorithm}
+
+Example: for the chain $E \to D \to B \to A$, {\sc Find}($E$) calls {\sc Find}($D$), which calls {\sc Find}($B$), which calls {\sc Find}($A$) and gets $A$ (the root). On the way back, $B$, $D$ and $E$ each set their parent to $A$. The next {\sc Find}($E$) costs one step instead of four. We want everybody to point directly at the root (the tree need not be binary), so we update everyone on the way while answering a query.
+
+\subsection{Union}
+\begin{algorithm}[H]
+\caption*{{\sc Union($x$, $y$)}}
+\begin{algorithmic}[1]
+\State $r_1 \gets$ {\sc Find}($x$); $r_2 \gets$ {\sc Find}($y$)
+\If {$r_1 \ne r_2$}
+  \State set $\text{parent}[r_1] \gets r_2$ (or vice versa)
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+Example: if $x$ is the root of one tree and $A$ is the root of another, then after finding both roots we make the parent of one root the other root. The choice matters: it is better to attach the {\bf shorter tree under the taller one}.
+
+\begin{claim}
+Let the trees have heights $h_1$ and $h_2$. Attaching the shorter tree under the taller one gives height $\max(h_1,h_2)$ if $h_1\ne h_2$, and $h_1+1$ if $h_1=h_2$.
+\end{claim}
+\begin{proof}
+Attaching tree $S$ (height $h_S$) under the root of $T$ (height $h_T$) gives a branch of height $h_S+1$. If $h_S<h_T$ then $h_S+1\le h_T$, so the height of $T$ is unchanged. Only when the heights are equal does the height grow, by one.
+\end{proof}
+
+Two strategies:
+\begin{itemize}
+  \item {\bf Union by size:} merge the set with fewer elements into the one with more.
+  \item {\bf Union by rank:} the {\em rank} is an upper bound on the height; merge the lower-rank root under the higher-rank root. Tracking the exact height is more expensive, because path compression can shrink a tree. An upper bound is easy to maintain: a tree of height at most 4 stays ``at most 4'' even if later finds shrink it, until it is merged; merging a tree of height at most 2 into it leaves the height at most 4.
+\end{itemize}
+
+\subsection{Complexity (not examinable)}
+Path compression is easy to understand; the analysis of union by rank together with path compression is much harder. The amortized cost per operation is $O(\alpha(n))$, where $\alpha$ is the inverse of the Ackermann function. The Ackermann function is defined by a simple recursion but grows absurdly fast (already for tiny inputs it exceeds any practically usable number), so its inverse is below 4 even for a structure storing every atom in the universe: for all practical purposes it is constant.
+
+An easier bound to prove is $O(\log^* n)$, where $\log^*$ is the {\em iterated logarithm}: the number of times we must take $\log_2$ before reaching 1 or less. For $n$ = one trillion ($\approx 2^{40}$):
+\[ 10^{12} \to \approx 40 \to \approx 5 \to \approx 2 \to 1, \]
+so $\log^* n \approx 4$ or $5$. This is a rare analysis whose answer is neither $\log n$ nor $\log^2 n$, and it goes even beyond $\log\log n$. We do not need to know the analysis; at most there may be simple questions on path compression.
+
+With this, we are done with minimum spanning trees. Next topic: Huffman codes.
+
+\end{document}
